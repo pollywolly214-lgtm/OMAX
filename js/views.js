@@ -5192,7 +5192,7 @@ function inventoryRowsHTML(list){
       <td><select data-item-folder="${i.id}">${inventoryFolderOptionsMarkup(i.folderId)}</select></td>
       <td class="inventory-actions">
         <button type="button" class="inventory-add" data-order-add="${i.id}">Add to order request</button>
-        <button type="button" class="inventory-delete" data-inventory-delete="${i.id}">Delete</button>
+        <button type="button" class="inventory-delete" data-inventory-delete="${i.id}">Remove item</button>
       </td>
     </tr>`;
   }).join("");
