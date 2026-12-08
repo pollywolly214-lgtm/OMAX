@@ -1,6 +1,7 @@
 "use strict";
 // Test-only namespace binding. Never imported by the production website.
 const assert=require("node:assert/strict");
+const {enableShardedWritesForTest}=require("./mcap-test-write-switch.cjs");
 const PROJECT="demo-mcap-browser",BUCKET=PROJECT+".firebasestorage.app";
 const OWNER="mcap_emulator_owner",AUTH="127.0.0.1:9097",FIRESTORE="127.0.0.1:8188",STORAGE="127.0.0.1:9197";
 function bindIdentity(source){
@@ -11,9 +12,7 @@ function bindIdentity(source){
 function bindBrowserSource(source,file){
   let bound=bindIdentity(source);
   if(file==="js/core.js"){
-    const gate="const MCAP_SHARDED_WRITES_ACTIVE = false;";
-    assert.equal(source.split(gate).length,2,"Production write gate must remain closed");
-    bound=bound.replace(gate,"const MCAP_SHARDED_WRITES_ACTIVE = true;");
+    bound=enableShardedWritesForTest(bound);
   }
   if(file==="js/omaxShardedReadback.js"){
     // Real Storage Emulator URLs use HTTP. Rebind only this strict transport

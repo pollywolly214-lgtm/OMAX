@@ -1,8 +1,9 @@
 "use strict";
 // MCAP: actual OMAX page + synthetic active stateIndexV1 + real sharder,
 // all against a localhost-only Firebase stand-in. NO live credentials/network.
-// Enables writes only in the served localhost copy; production gate stays closed.
+// Enables writes in the isolated localhost copy without using live Firebase.
 const test=require("node:test"),assert=require("node:assert/strict");
+const {enableShardedWritesForTest}=require("./fixtures/mcap-test-write-switch.cjs");
 const fs=require("node:fs/promises"),path=require("node:path"),http=require("node:http");
 const {chromium}=require(process.env.OMAX_PLAYWRIGHT_PATH||"playwright");
 
@@ -42,16 +43,8 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
     return route.fulfill({status:200,contentType:"application/javascript",
       body:target.endsWith("/firebase-app.js")?mockScript:""});
   });
-  // Test-runner-only substitution. Committed js/core.js stays hard-coded
-  // MCAP_SHARDED_WRITES_ACTIVE=false and must never enable production writes.
-  // Only localhost requests for core.js are modified, after all external
-  // network requests were denied by the parent browser context.
-  const actualCore=await fs.readFile(path.join(root,"js/core.js"),"utf8");
-  const exactSwitch="const MCAP_SHARDED_WRITES_ACTIVE = false;";
-  assert.equal(actualCore.split(exactSwitch).length,2,"Missing unique closed write gate");
-  const isolatedCore=actualCore.replace(exactSwitch,
-    "const MCAP_SHARDED_WRITES_ACTIVE = true;");
-  assert.equal(isolatedCore.includes(exactSwitch),false);
+  // Only localhost requests for core.js are modified. All external networking is blocked.
+  const isolatedCore=enableShardedWritesForTest(await fs.readFile(path.join(root,"js/core.js"),"utf8"));
   await context.route(origin+"/js/core.js",route=>
     route.fulfill({status:200,contentType:"text/javascript",body:isolatedCore})
   );

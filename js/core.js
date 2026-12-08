@@ -672,7 +672,8 @@ let authorityIndexUnsubscribe = null;
 let authoritativeBackendMode = "unknown";
 // Keep closed until Storage CAS, protected mutations and old-client lockout
 // have passed authoritative integration tests. Not a browser-configurable flag.
-const MCAP_SHARDED_WRITES_ACTIVE = false;
+// A hosted preview shares the Firebase project. Only the live Pages app may write sharded state.
+const MCAP_SHARDED_WRITES_ACTIVE = window.location.origin === "https://pollywolly214-lgtm.github.io" && window.location.pathname.startsWith("/OMAX/");
 let lastAppliedCloudRevision = 0;
 let hasPendingLocalChanges = false;
 let lastLocalMutationAt = 0;

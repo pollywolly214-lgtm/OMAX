@@ -28,6 +28,7 @@ on:
       - "tests/fixtures/mcap-database-backup.cjs"
       - "tests/fixtures/mcap-backup-inventory.cjs"
       - "tests/fixtures/mcap-emulator-identity.cjs"
+      - "tests/fixtures/mcap-test-write-switch.cjs"
       - "storage.rules"
       - "tests/water-quality-persistence.test.js"
       - "tests/pump-baseline.test.js"

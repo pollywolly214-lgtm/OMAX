@@ -1,8 +1,9 @@
 "use strict";
-// Static integration regression for the INACTIVE MCAP authority switch.
-// This deliberately does not enable writes, reach Firebase, or touch production.
+// Verify the release switch and both save guards without making Firebase calls.
 const test=require("node:test"),assert=require("node:assert/strict");
 const fs=require("node:fs");
+const vm=require("node:vm");
+const {enableShardedWritesForTest}=require("./fixtures/mcap-test-write-switch.cjs");
 const path=require("node:path");
 const core=fs.readFileSync(path.join(__dirname,"../js/core.js"),"utf8");
 function functionSection(start,end){
@@ -10,8 +11,20 @@ function functionSection(start,end){
   assert.ok(a>=0&&b>a,"Expected core section boundary missing");
   return core.slice(a,b);
 }
-test("MCAP Storage writes stay source-code disabled until reviewed full cutover",()=>{
-  assert.match(core,/const MCAP_SHARDED_WRITES_ACTIVE = false;/);
+test("the write-release switch selects only the live HTTPS Pages site",()=>{
+  const declaration=core.match(/^const MCAP_SHARDED_WRITES_ACTIVE = [^;\r\n]+;/m)?.[0];
+  assert.ok(declaration);
+  const enabled=url=>vm.runInNewContext(declaration+"\nMCAP_SHARDED_WRITES_ACTIVE",{window:{location:new URL(url)}});
+  assert.equal(enabled("https://pollywolly214-lgtm.github.io/OMAX/"),true);
+  assert.equal(enabled("https://pollywolly214-lgtm.github.io/OMAX/index.html"),true);
+  assert.equal(enabled("https://pollywolly214-lgtm.github.io/other/"),false);
+  assert.equal(enabled("http://pollywolly214-lgtm.github.io/OMAX/"),false);
+  assert.equal(enabled("https://omax-example.vercel.app/"),false);
+  assert.equal(enabled("http://127.0.0.1/"),false);
+  assert.match(enableShardedWritesForTest(core),/^const MCAP_SHARDED_WRITES_ACTIVE = true;$/m);
+});
+
+test("an active Storage index still requires the release switch in both writers",()=>{
   const save=functionSection("function canWriteCloud(","let CUTTING_BASELINE_WEEKLY_HOURS");
   assert.match(save,/authoritativeBackendMode === "sharded" && !MCAP_SHARDED_WRITES_ACTIVE/);
   const write=functionSection("async function writeAuthoritativeStateSnapshot(","function captureCuttingJobSaveTarget(");
