@@ -45,7 +45,10 @@ async function receipts({step,a,b,read,exact,ready,seedDoc,member,OWNER,STORAGE,
     await converge(after);
   });
   await step("receipt native denied edit retains draft and owner retry moves exact IDs across weeks",async()=>{
-    const before=await read(a),pointer=await index();await a.locator("[data-cost-receipt-open]").click();await a.locator(`[data-receipt-edit-order="${orderId}"]`).click();
+    const before=await read(a),pointer=await index();
+    await a.locator("[data-cost-receipt-open]").click();
+    await a.locator("[data-receipt-week-select]").selectOption("2026-W48");
+    await a.locator(`[data-receipt-edit-order="${orderId}"]`).click();
     await a.locator("[data-purchase-order-date]").fill("2026-11-19");await field(0,"qty").fill("4");
     const draft=await a.evaluate(()=>JSON.parse(JSON.stringify(window.__purchaseOrderDraftSession.draft))),denials=[];let attempted=false;
     const watch=response=>{if(response.url().startsWith("http://"+STORAGE+"/")&&response.status()===403&&response.request().method()==="POST")denials.push(response.url());};

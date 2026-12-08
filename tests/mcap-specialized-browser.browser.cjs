@@ -74,7 +74,9 @@ test("active Storage website: water checks, pump logs, materials and cutting job
     await page.locator("#calendarAddBtn").click();
     await page.locator('#dashboardAddModal [data-choice="task"]').click();
     await page.locator('[data-task-option="one-time"]').click();
-    await page.locator("#dashOneTimeDate").fill("2026-11-22");
+    // Use the default date shown in the current calendar month.
+    const scheduledDate=await page.locator("#dashOneTimeDate").inputValue();
+    assert.match(scheduledDate,/^\d{4}-\d{2}-\d{2}$/);
     await page.locator("#dashOneTimeName").fill("Synthetic MCAP maintenance");
     await page.locator("#dashOneTimeNote").fill("Retained calendar evidence");
     await page.locator('#dashOneTimeForm button[type="submit"]').click();
@@ -84,6 +86,7 @@ test("active Storage website: water checks, pump logs, materials and cutting job
     assert.ok(task);
     const occurrence=scheduled.maintenanceOccurrencesV2.find(row=>row.taskId===task.id);
     assert.equal(occurrence.eventType,"scheduled");
+    assert.equal(occurrence.effectiveDateISO,scheduledDate);
     await reload(scheduled);
     await page.locator(`[data-cal-v2-one-time="${occurrence.id}"]`).first().click();
     await page.locator("#v2OneTimePanel [data-v2-panel-complete]").click();

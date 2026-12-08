@@ -313,7 +313,9 @@ async function realFirebaseBrowser(t,additional){
     await a.locator("#calendarAddBtn").click();
     await a.locator('#dashboardAddModal [data-choice="task"]').click();
     await a.locator('[data-task-option="one-time"]').click();
-    await a.locator("#dashOneTimeDate").fill("2026-11-22");
+    // Use the default date shown in the current calendar month.
+    const scheduledDate=await a.locator("#dashOneTimeDate").inputValue();
+    assert.match(scheduledDate,/^\d{4}-\d{2}-\d{2}$/);
     await a.locator("#dashOneTimeName").fill("Synthetic real-emulator maintenance");
     await a.locator("#dashOneTimeNote").fill("Preserve original scheduled event");
     await a.locator('#dashOneTimeForm button[type="submit"]').click();
@@ -327,6 +329,7 @@ async function realFirebaseBrowser(t,additional){
     assert.ok(task);assert.ok(scheduled.syncMeta.rev>before.syncMeta.rev);
     const occurrence=scheduled.maintenanceOccurrencesV2.find(row=>row.taskId===task.id);
     assert.equal(occurrence.eventType,"scheduled");
+    assert.equal(occurrence.effectiveDateISO,scheduledDate);
     const allowed=new Set(["maintenanceTasksV2","maintenanceCalendarInstancesV2","maintenanceOccurrencesV2","syncMeta","saveMeta"]);
     for(const key of Object.keys(before))if(!allowed.has(key))assert.deepEqual(scheduled[key],before[key],key);
     await a.reload();await ready(a);await exact(a,scheduled);
