@@ -8,7 +8,17 @@
   // remains readable. Growing arrays/objects may be split across immutable
   // 512 KiB parts without removing, compacting or rewriting any source data.
   const VERSION=1,LIMIT=524288,MAX_SHARDS=512;
+  const STORAGE_BATCH_SIZE = 4;
   const fail=message=>{throw Error("OMAX sharded state: "+message);};
+  async function forEachStorageBatch(shards, processShard){
+    for (let offset = 0; offset < shards.length; offset += STORAGE_BATCH_SIZE){
+      const batch = shards.slice(offset, offset + STORAGE_BATCH_SIZE);
+      // Wait for the active batch before returning a failure or starting another batch.
+      const outcomes = await Promise.allSettled(batch.map(async shard => processShard(shard)));
+      const failure = outcomes.find(result => result.status === "rejected");
+      if (failure) throw failure.reason;
+    }
+  }
   function canonical(v){
     if(v===null||typeof v!=="object")return JSON.stringify(v);
     if(Array.isArray(v))return "["+v.map(canonical).join(",")+"]";
@@ -187,5 +197,5 @@
     if(canonical(result)!==canonical(source))fail("reconstruction differs from original source.");
     return {verified:true,fieldCount:Object.keys(source).length,revision:manifest.sourceRevision};
   }
-  return Object.freeze({VERSION,LIMIT,canonical,plan,reconstruct,checkExact});
+  return Object.freeze({VERSION,LIMIT,canonical,plan,reconstruct,checkExact,forEachStorageBatch});
 });

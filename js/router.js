@@ -41,7 +41,7 @@ function route(options = {}){
       } else {
         // Same tab clicked: force re-render
         e.preventDefault();
-        renderByHash(norm);
+        route();
       }
     });
     headerNav.__wired = true;
@@ -57,21 +57,33 @@ function route(options = {}){
       if (location.hash !== target) {
         location.hash = target;
       } else {
-        renderByHash(target);
+        route();
       }
     });
     topNav.__wired = true;
   }
 
-  // --- Signed-out early view keeps nav responsive ---
-  if (!FB.ready) {
-    renderSignedOut(); // shows "Please sign in..." but header tabs still clickable
-    setActiveTabs(normalizeHash(location.hash || "#/"));
+  const normHash = normalizeHash(location.hash || "#/");
+  // A Firebase session can be authenticated before its workspace is ready.
+  if (FB.startupFailed || (!FB.ready && !FB.authResolved)
+      || (FB.ready && !window.__cloudLoadAttemptComplete)){
+    renderWorkspaceStartup(FB.startupFailed);
+    setActiveTabs(normHash);
+    return;
+  }
+  if (!FB.ready){
+    renderSignedOut();
+    setActiveTabs(normHash);
+    return;
+  }
+  if (isRecoveryMode() && !window.__initialAdoptComplete){
+    renderWorkspaceStartup(true);
+    renderRecoveryDiagnosticsPanel();
+    setActiveTabs(normHash);
     return;
   }
 
   // --- Render by normalized hash ---
-  const normHash = normalizeHash(location.hash || "#/");
   renderByHash(normHash);
   setActiveTabs(normHash);
 
@@ -111,8 +123,9 @@ function route(options = {}){
     // Header <nav> anchors
     document.querySelectorAll("header .nav a").forEach(a=>{
       const want = normalizeHash(a.getAttribute("href") || "");
-      if (want === norm) a.classList.add("active");
-      else a.classList.remove("active");
+      a.classList.toggle("active", want === norm);
+      if (want === norm) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
     });
     // Injected button nav (if present)
     document.querySelectorAll("#topNav [data-go]").forEach(btn=>{
@@ -143,6 +156,12 @@ function route(options = {}){
 window.addEventListener("hashchange", route);
 window.addEventListener("load", ()=>{
   try { localStorage.removeItem("_omax_last_render_cache"); } catch (e) {}
-  initFirebase();
+  initFirebase().catch(error=>{
+    console.error("Workspace startup failed:", error);
+    FB.startupFailed = true;
+    const status = document.getElementById("authStatus");
+    if (status) status.textContent = "Connection unavailable";
+    route();
+  });
   route();
 });

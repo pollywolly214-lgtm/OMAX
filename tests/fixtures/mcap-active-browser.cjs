@@ -32,7 +32,8 @@ async function openActiveBrowser(t){
   await context.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   await context.route(/^https:\/\/www\.gstatic\.com\/firebasejs\/8\.10\.1\/firebase-(app|auth|firestore|storage)\.js$/,route=>route.fulfill({status:200,contentType:"application/javascript",body:route.request().url().endsWith("/firebase-app.js")?mock:""}));
   const core=enableShardedWritesForTest(await fs.readFile(path.join(root,"js/core.js"),"utf8"));
-  await context.route(origin+"/js/core.js",route=>route.fulfill({status:200,contentType:"text/javascript",body:core}));
+  await context.route(url=>url.origin===origin&&url.pathname==="/js/core.js",
+    route=>route.fulfill({status:200,contentType:"text/javascript",body:core}));
   const page=await context.newPage(),errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   page.on("dialog",dialog=>dialog.dismiss());

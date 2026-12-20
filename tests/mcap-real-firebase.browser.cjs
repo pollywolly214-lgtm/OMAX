@@ -62,8 +62,9 @@ async function realFirebaseBrowser(t,additional){
       if(rel.endsWith(".js")||rel==="index.html")content=bindBrowserSource(content.toString("utf8"),rel);
       if(rel==="index.html"){
         content=content.replaceAll("https://www.gstatic.com/firebasejs/8.10.1/","/__sdk/");
-        const anchor='<script src="js/core.js"></script>';
-        assert.ok(content.includes(anchor));content=content.replace(anchor,"<script>"+bootstrap+"</script>"+anchor);
+        const anchor=/<script src="js\/core\.js(?:\?[^"]*)?"><\/script>/;
+        assert.match(content,anchor);
+        content=content.replace(anchor,tag=>"<script>"+bootstrap+"</script>"+tag);
       }
       res.writeHead(200,{"Cache-Control":"no-store","Content-Type":({".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml"})[path.extname(file)]||"text/plain"}).end(content);
     }catch(error){serverErrors.push(String(error));res.writeHead(500).end(String(error));}

@@ -55,6 +55,8 @@ test("active Storage browser refuses a missing manifest without legacy fallback 
   assert.equal(evidence.recovery,true,JSON.stringify(evidence));
   assert.equal(evidence.disabled,true);
   assert.equal(evidence.adopted,false);
+  assert.equal(await page.getByRole("heading",{name:"Workspace couldn’t load"}).isVisible(),true);
+  assert.equal(await page.getByRole("button",{name:"Export current cloud state JSON"}).isVisible(),true);
   assert.equal(evidence.writes,0);
   assert.equal(evidence.legacy,1);
   assert.equal((await page.evaluate(()=>saveCloudNow())).saved,false);

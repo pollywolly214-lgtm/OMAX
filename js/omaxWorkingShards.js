@@ -18,7 +18,8 @@
   function environment({app,sharder,working,cryptoApi,fetchImpl}){
     if(!app||app.options?.projectId!==PROJECT||app.options?.storageBucket!==BUCKET
       ||app.name!=="[DEFAULT]"||typeof app.auth!=="function"||typeof app.storage!=="function"
-      ||typeof app.firestore!=="function"||sharder?.VERSION!==1||working?.PROJECT!==PROJECT
+      ||typeof app.firestore!=="function"||sharder?.VERSION!==1||typeof sharder.forEachStorageBatch!=="function"
+      ||working?.PROJECT!==PROJECT
       ||!cryptoApi?.subtle?.digest||typeof fetchImpl!=="function")
       fail("Firebase project, environment, or dependencies not verified.");
     const actor=app.auth().currentUser?.uid;
@@ -28,7 +29,11 @@
   }
   const pathFor=(field,operationId,checksum)=>
     "workspaces/"+WORKSPACE+"/state-shards/v1/"+field+"/"+operationId+"/"+checksum+".json";
+  function assertCurrentOperator(ctx){
+    if(ctx.app.auth().currentUser?.uid!==ctx.actor)fail("operator changed during staging.");
+  }
   async function checkObject(ctx,{path,serialized,checksum,field,operationId,revision,createdAtISO,actor}){
+    assertCurrentOperator(ctx);
     const ref=ctx.storage.ref().child(path),expectedSize=encode(serialized).length;
     const data=await ref.getMetadata();
     if(data?.bucket&&data.bucket!==BUCKET||data?.fullPath&&data.fullPath!==path
@@ -38,7 +43,9 @@
       sourceRevision:String(revision),createdBy:actor,createdAtISO,storagePath:path};
     for(const [key,val]of Object.entries(expected))
       if(data?.customMetadata?.[key]!==val)fail("missing/mismatched Storage metadata: "+key+".");
+    assertCurrentOperator(ctx);
     const privateUrl=await ref.getDownloadURL();
+    assertCurrentOperator(ctx);
     let response;
     try{response=await ctx.fetchImpl(privateUrl,{credentials:"omit",cache:"no-store"});}
     catch(_){fail("independent Storage download failed.");}
@@ -55,6 +62,7 @@
     return serialized;
   }
   async function putChecked(ctx,{field,operationId,serialized,checksum,revision,createdAtISO}){
+    assertCurrentOperator(ctx);
     const path=pathFor(field,operationId,checksum),actor=ctx.actor;
     const metadata={schemaVersion:"1",workspaceId:WORKSPACE,field,operationId,sha256:checksum,
       sourceRevision:String(revision),createdBy:actor,createdAtISO,storagePath:path};
@@ -80,12 +88,11 @@
       const proposed=await sharder.plan({state:source,workspaceId:WORKSPACE,operationId,cryptoApi});
       if(proposed.manifest.sourceRevision!==revision)fail("sharded source revision mismatch.");
       const readbacks=new Map();
-      for(const shard of proposed.shards){
-        if(ctx.app.auth().currentUser?.uid!==ctx.actor)fail("operator changed during staging.");
+      await sharder.forEachStorageBatch(proposed.shards, async shard => {
         await putChecked(ctx,{field:shard.field,operationId,serialized:shard.serialized,
           checksum:shard.sha256,revision,createdAtISO});
         readbacks.set(shard.path,shard.serialized);
-      }
+      });
       const reconstructed=await sharder.reconstruct({manifest:proposed.manifest,
         serializedByPath:readbacks,cryptoApi});
       if(sharder.canonical(reconstructed)!==original)fail("complete-state reconstruction failed.");
@@ -100,6 +107,7 @@
         if(sharder.canonical(current)!==original)
           fail("source changed after staged upload; retain copies but do NOT perform cutover.");
       }
+      assertCurrentOperator(ctx);
       return Object.freeze({verified:true,projectId:PROJECT,bucket:BUCKET,revision,
         operationId,actorUid:ctx.actor,createdAtISO,
         sourceEvidence:providedSource===undefined?"rechecked-server":"verified-caller-supplied",

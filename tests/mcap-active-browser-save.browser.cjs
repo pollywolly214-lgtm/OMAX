@@ -45,10 +45,28 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
   });
   // Only localhost requests for core.js are modified. All external networking is blocked.
   const isolatedCore=enableShardedWritesForTest(await fs.readFile(path.join(root,"js/core.js"),"utf8"));
-  await context.route(origin+"/js/core.js",route=>
+  await context.route(url=>url.origin===origin&&url.pathname==="/js/core.js",route=>
     route.fulfill({status:200,contentType:"text/javascript",body:isolatedCore})
   );
   const page=await context.newPage(),errors=[],consoleErrors=[];
+  await page.addInitScript(()=>{
+    window.__mcapFixtureSeed=state=>{
+      state.costLayout={
+        overview:{x:0,y:0,width:365,height:290},
+        chart:{x:385,y:0,width:410,height:290}
+      };
+    };
+    if(sessionStorage.getItem("mcap-startup-verified"))return;
+    window.__mcapBeforeWorkspaceRead=()=>{
+      delete window.__mcapBeforeWorkspaceRead;
+      return new Promise(resolve=>{
+        window.__mcapReleaseWorkspaceRead=()=>{
+          sessionStorage.setItem("mcap-startup-verified","1");
+          resolve();
+        };
+      });
+    };
+  });
   page.on("pageerror",err=>errors.push(err.message));
   page.on("console",message=>{
     if(message.type()==="error")consoleErrors.push(message.text());
@@ -56,6 +74,18 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
   page.on("dialog",dialog=>dialog.dismiss());
   page.setDefaultTimeout(15000);
   await page.goto(origin+"/");
+  await page.waitForFunction(()=>typeof window.__mcapReleaseWorkspaceRead==="function");
+  const loading=page.getByRole("heading",{name:"Loading your workspace"});
+  assert.equal(await loading.isVisible(),true);
+  assert.equal(await page.getByRole("heading",{name:"Sign in to view your workspace"}).count(),0);
+  await page.locator("#tab-jobs").click();
+  await page.locator("#tab-jobs").click();
+  assert.equal(await loading.isVisible(),true);
+  assert.equal(await page.locator("#tab-jobs").getAttribute("aria-current"),"page");
+  await page.evaluate(()=>{
+    location.hash="#/";
+    window.__mcapReleaseWorkspaceRead();
+  });
   await page.waitForFunction(()=>
     !!window.__mcapMockError || window.__mcapCallbackFinished===true,
     null,{timeout:25000}
@@ -72,6 +102,7 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
   assert.equal(initial.mockError,null,details);
   assert.equal(initial.cloudLoadAttemptComplete,true,details);
   assert.equal(initial.initialAdoptComplete,true,details);
+  assert.equal(await loading.count(),0);
   const inspection=await page.evaluate(async()=>{
     if(window.__mcapMockError)throw Error(window.__mcapMockError);
     const original=window.__mcapExpectedState;
@@ -244,5 +275,32 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
   assert.equal(dayAfterReload.exact,true,dayProof);
   assert.equal(dayAfterReload.writes,0,dayProof);
   assert.equal(dayAfterReload.legacyRev,1,dayProof);
+  await page.setViewportSize({width:1200,height:900});
+  await page.locator("#tab-costs").click();
+  await page.waitForSelector("#costLayout.has-custom-layout");
+  const storedLayout=await page.evaluate(()=>window.cloudCostLayout);
+  assert.equal(await page.locator('#costLayout [data-cost-window="chart"]').evaluate(el=>el.style.left),"385px");
+  await page.setViewportSize({width:320,height:900});
+  await page.waitForSelector("#costLayout.responsive-flow");
+  const mobile=await page.locator("#costLayout").evaluate(root=>{
+    const children=Array.from(root.querySelectorAll(":scope > .dashboard-window"),el=>el.getBoundingClientRect());
+    return {
+      contained:children.every(box=>box.right<=innerWidth),
+      stacked:children.every((box,index)=>index===0||box.top>=children[index-1].bottom),
+      minHeight:root.style.minHeight
+    };
+  });
+  assert.deepEqual(mobile,{contained:true,stacked:true,minHeight:""});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.locator("#tab-settings").click();
+  await page.waitForSelector("#maintenanceHistoryImportConfirm",{state:"attached"});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  await page.locator("#tab-jobs").click();
+  assert.equal(await page.locator("#jobCategoryFilterSelect").evaluate(el=>el.getBoundingClientRect().right<=innerWidth),true);
+  await page.setViewportSize({width:1200,height:900});
+  await page.locator("#tab-costs").click();
+  assert.equal(await page.locator('#costLayout [data-cost-window="chart"]').evaluate(el=>el.style.left),"385px");
+  assert.deepEqual(await page.evaluate(()=>window.cloudCostLayout),storedLayout);
+  assert.equal(await page.evaluate(()=>window.__mcapMockCounters().databaseWrites),0,"Resizing cannot save a layout");
   assert.deepEqual(errors,[],"Uncaught browser errors");
 });

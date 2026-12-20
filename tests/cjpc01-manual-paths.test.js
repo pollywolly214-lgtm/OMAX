@@ -27,7 +27,8 @@ function harness(active=[],completed=[]){
     materialSettings:{materials:[]},pendingNewJobFiles:[],pendingSecureCloudJobFiles:[],recalcMaterialTotals:noop,syncAddJobDraftFromForm:noop,applyMinutesToHours:noop,fractionToNumber:()=>.25,
     refreshCfr05CloudPresentation:async()=>{},JOB_ROOT_FOLDER_ID:"jobs_root",ensureJobFolderState:()=>window.jobFolders,setJobFolders:value=>{window.jobFolders=value;},normalizeHexColor:()=>null,
     ensureJobCategories:()=>{throw Error("Manual flow must not normalize historical jobs");}});
-  vm.runInContext(fn(fs.readFileSync("js/computations.js","utf8"),"computeCuttingJobProfit"),c);
+  const computations=fs.readFileSync("js/computations.js","utf8");
+  vm.runInContext(fn(computations,"resolveCuttingJobFinancialDuration")+"\n"+fn(computations,"computeCuttingJobProfit"),c);
   c.structuredClone=structuredClone;
   c.showConfirmModal=async options=>{
     const values={"[data-category-name]":{value:window.prompt("name")},"[data-category-project]":{value:window.prompt("project")},"[data-category-create-color]":{value:"#2563eb"},"[data-category-error]":{textContent:""}};
@@ -327,7 +328,7 @@ test("CJADD-01A: double submission and listing failure never repeat job creation
 
 test("CJADD-01A: real draft capture retains all form values including minutes before file selection",()=>{
   const h=harness(),values={jobName:"Draft",jobEst:"2",jobEstMinutes:"45",jobPriority:"3",jobCharge:"190",jobCostRate:"-2",jobMaterial:"Steel",jobMaterialThickness:"1/4",jobMaterialLengthFt:"2.5",jobMaterialWidthFt:"1.25",jobMaterialCost:"12",jobMaterialQty:"6",jobStart:"2026-10-16",jobDue:"2026-10-17",jobProjectNumber:"1254",jobCategory:"blanco"};
-  for(const [id,value] of Object.entries(values))h.elements[id]={value};
+  for(const [id,value] of Object.entries(values))h.elements[id]={value,dataset:{}};
   h.elements.addJobForm={};
   vm.runInContext(between('  const syncAddJobDraftFromForm = ()=>{','\n  const MATERIAL_SETTINGS_KEY')+';syncAddJobDraftFromForm();',h.c);
   assert.equal(h.window.jobAddDraft.estimateMinutes,"45");assert.equal(h.window.jobAddDraft.name,"Draft");

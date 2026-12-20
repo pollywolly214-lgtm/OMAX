@@ -10,7 +10,7 @@
   <link rel="alternate icon" href="assets/candmlogo.svg" />
 
   <!-- Your stylesheet -->
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=workflow-1" />
 
   <link rel="stylesheet" href="assets/cut-cost-feedback.css">
 </head>
@@ -86,7 +86,7 @@
         </div>
       </div>
     </div>
-    <nav class="nav">
+    <nav class="nav" aria-label="OMAX workspace">
       <a href="#dashboard"  id="tab-dashboard"  class="active">Dashboard</a>
       <a href="#settings"   id="tab-settings">Maintenance Settings</a>
       <a href="#tolerance"  id="tab-tolerance">Tolerance</a>
@@ -120,10 +120,17 @@
   </div>
 
   <div id="firebaseOperationStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"><span id="firebaseOperationLabel"></span></div>
-  <main id="content"></main>
+  <main id="content">
+    <div class="container signed-out-container">
+      <section class="block signed-out-message" data-workspace-loading>
+        <h2>Loading your workspace</h2>
+        <p>Connecting to OMAX and loading your data.</p>
+      </section>
+    </div>
+  </main>
 
   <footer>
-    <small>Cloud sync via Firestore. Scheduling hours/day is configurable.</small>
+    <small>OMAX Maintenance Tracker</small>
   </footer>
 
   <!-- Lightweight in-app debug (no console required). Open with ?debug=1 -->
@@ -149,8 +156,8 @@
 
   <!-- Auth toolbar + modal (NEW) -->
   <div id="authBar" class="auth-bar">
-    <span id="authStatus">Not signed in</span>
-    <button id="btnSignIn" class="auth-button auth-button-primary">Sign In</button>
+    <span id="authStatus">Connecting…</span>
+    <button id="btnSignIn" class="auth-button auth-button-primary" disabled>Sign In</button>
     <button id="btnSignOut" class="auth-button auth-button-secondary" style="display:none;">Sign Out</button>
   </div>
   <dialog id="cuttingJobImportAdmin" class="history-import-admin cutting-job-import-dialog" aria-labelledby="cuttingJobImportTitle">
@@ -247,9 +254,9 @@
   <script src="js/cuttingFileContentFirewall.js"></script>
   <script src="js/atomicPersistence.js"></script>
   <script src="js/omaxWorkingStorage.js"></script>
-  <script src="js/omaxShardedState.js"></script>
-  <script src="js/omaxWorkingShards.js"></script>
-  <script src="js/omaxShardedReadback.js"></script>
+  <script src="js/omaxShardedState.js?v=workflow-1"></script>
+  <script src="js/omaxWorkingShards.js?v=workflow-1"></script>
+  <script src="js/omaxShardedReadback.js?v=workflow-1"></script>
   <script src="js/omaxShardedCommit.js"></script>
   <script src="js/omaxShardedAcknowledgement.js"></script>
   <script src="js/omaxAuthorityRouter.js"></script>
@@ -267,7 +274,7 @@
   <script src="js/inventoryMaterialMutations.js"></script>
   <script src="js/cutCostFeedback.js"></script>
   <script src="js/firebaseOperations.js"></script>
-  <script src="js/core.js"></script>
+  <script src="js/core.js?v=workflow-1"></script>
   <script src="js/cfr03StorageRoundTrip.js"></script>
   <script src="js/auth/msalClient.js"></script>
   <script src="js/onedrive/graph.js"></script>
@@ -285,11 +292,11 @@
   <script src="js/views.js"></script>
   <script src="js/cutCostRepair.js"></script>
   <script src="js/cutCostFeedbackUi.js"></script>
-  <script src="js/renderers.js"></script>
+  <script src="js/renderers.js?v=workflow-1"></script>
   <script src="js/projects.js"></script>
   <script src="js/historicalImportUi.js"></script>
   <script src="js/trainer.js"></script>
-  <script src="js/router.js"></script>
+  <script src="js/router.js?v=workflow-1"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </body>
 </html>

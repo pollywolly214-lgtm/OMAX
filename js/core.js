@@ -661,6 +661,8 @@ let FB = {
   docRef: null,
   workspaceRef: null,
   workspaceDoc: null,
+  authResolved: false,
+  startupFailed: false,
   ready: false
 };
 
@@ -2630,8 +2632,8 @@ async function initLocalDisposableWorkspace(){
 
 async function initFirebase(){
   if (window.OMAXDevSafe?.active) return initLocalDisposableWorkspace();
-  if (!window.firebase || !firebase.initializeApp){ console.warn("Firebase SDK not loaded."); return; }
-  if (!window.FIREBASE_CONFIG){ console.warn("Missing FIREBASE_CONFIG."); return; }
+  if (!window.firebase || !firebase.initializeApp) throw Error("Firebase SDK not loaded.");
+  if (!window.FIREBASE_CONFIG) throw Error("Missing Firebase configuration.");
   if (FB.ready) return;
   if (firebaseInitStarted) return;
   firebaseInitStarted = true;
@@ -2723,6 +2725,7 @@ async function initFirebase(){
 
   FB.auth.onAuthStateChanged(async (user)=>{
     FB.user = user || null;
+    FB.authResolved = true;
     workspaceMetadataWritesBlocked = false;
     if (typeof workspaceStateUnsubscribe === "function"){
       try { workspaceStateUnsubscribe(); } catch (err) { console.warn("Failed to stop workspace sync listener", err); }
@@ -2749,6 +2752,8 @@ async function initFirebase(){
         window.workspaceRef = FB.workspaceRef;
       }
       FB.ready = true;
+      setCloudLoadGate({loadComplete:false,adoptComplete:false});
+      route();
       try { setupDebugPanel(); } catch (e) {}
       await loadFromCloud();
       startWorkspaceStateListener();
@@ -2763,9 +2768,12 @@ async function initFirebase(){
         window.workspaceDocRef = null;
       }
       if (statusEl) statusEl.textContent = "Not signed in";
-      if (btnIn)  btnIn.style.display  = "inline-block";
+      if (btnIn){
+        btnIn.style.display = "inline-block";
+        btnIn.disabled = false;
+      }
       if (btnOut) btnOut.style.display = "none";
-      renderSignedOut();
+      route();
     }
   });
 }

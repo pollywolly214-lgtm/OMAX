@@ -4323,7 +4323,7 @@ function scheduleCostLayoutRefresh(state){
 
 function updateCostRootSize(state, layoutOverride){
   if (!state.root) return;
-  if (!state.root.classList.contains("has-custom-layout")){
+  if (!state.root.classList.contains("has-custom-layout") || state.root.classList.contains("responsive-flow")){
     state.root.style.minHeight = "";
     state.root.style.paddingBottom = "";
     return;
@@ -4337,7 +4337,12 @@ function updateCostRootSize(state, layoutOverride){
 
 function applyCostLayout(state){
   if (!state.root) return;
-  if (!state.root.classList.contains("has-custom-layout")){
+  const custom = state.root.classList.contains("has-custom-layout");
+  const rootWidth = getLayoutRootWidth(state);
+  // Side-by-side saved windows would overlap when each is clamped to a single column.
+  const singleColumn = custom && !state.editing && rootWidth !== null && rootWidth < COST_WINDOW_MIN_WIDTH * 2 + 20;
+  state.root.classList.toggle("responsive-flow", singleColumn);
+  if (!custom || singleColumn){
     state.windows.forEach(win => {
       if (!win) return;
       win.style.left = "";
@@ -4350,7 +4355,6 @@ function applyCostLayout(state){
     return;
   }
   const responsiveLayout = {};
-  const rootWidth = getLayoutRootWidth(state);
   Object.entries(state?.layoutById || {}).forEach(([id, box]) => {
     const adjusted = clampLayoutBox(box, rootWidth, COST_WINDOW_MIN_WIDTH, COST_WINDOW_MIN_HEIGHT);
     if (adjusted) responsiveLayout[id] = adjusted;
@@ -4507,6 +4511,7 @@ function startCostWindowResize(state, win, direction, event){
   const startX = event.clientX;
   const startY = event.clientY;
   const startBox = { x: box.x, y: box.y, width: box.width, height: box.height };
+  const minWidth = Math.min(COST_WINDOW_MIN_WIDTH, getLayoutRootWidth(state) ?? COST_WINDOW_MIN_WIDTH);
   const pointerId = event.pointerId;
   const resize = (ev)=>{
     const dx = ev.clientX - startX;
@@ -4516,7 +4521,7 @@ function startCostWindowResize(state, win, direction, event){
     let nextWidth = startBox.width;
     let nextHeight = startBox.height;
     if (direction.includes("e")){
-      nextWidth = Math.max(COST_WINDOW_MIN_WIDTH, startBox.width + dx);
+      nextWidth = Math.max(minWidth, startBox.width + dx);
       const maxWidth = (state.root.clientWidth || state.root.getBoundingClientRect().width || nextWidth) - startBox.x;
       if (isFinite(maxWidth) && maxWidth > 0) nextWidth = Math.min(nextWidth, maxWidth);
     }
@@ -4525,9 +4530,9 @@ function startCostWindowResize(state, win, direction, event){
     }
     if (direction.includes("w")){
       const desiredX = startBox.x + dx;
-      const maxX = startBox.x + startBox.width - COST_WINDOW_MIN_WIDTH;
+      const maxX = startBox.x + startBox.width - minWidth;
       nextX = Math.max(0, Math.min(desiredX, maxX));
-      nextWidth = Math.max(COST_WINDOW_MIN_WIDTH, startBox.width + (startBox.x - nextX));
+      nextWidth = Math.max(minWidth, startBox.width + (startBox.x - nextX));
     }
     if (direction.includes("n")){
       const desiredY = startBox.y + dy;
@@ -10805,7 +10810,7 @@ function renderSettings(){
       #explorer .history-import-controls button:disabled{opacity:1;background:var(--brand-card-bg);color:var(--brand-blue-800);border:1px solid var(--brand-blue-800);cursor:not-allowed}
       #explorer .history-import-admin h4{margin:.1rem 0 .35rem}
       #explorer .history-import-controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.6rem 0}
-      #explorer .history-import-controls input[type="text"]{min-width:280px;max-width:100%;padding:.4rem .5rem;border:1px solid #cbd5e1;border-radius:8px}
+      #explorer .history-import-controls input[type="text"]{flex:1 1 280px;min-width:0;max-width:100%;padding:.4rem .5rem;border:1px solid #cbd5e1;border-radius:8px}
       #explorer .history-import-status{font-size:.85rem;color:#31547f;margin:.45rem 0}
       #explorer .history-import-status.danger{color:#b00020;font-weight:700}
       #explorer .history-import-summary{font-size:.85rem;font-weight:700;margin:.5rem 0;color:#0f1e3a}
@@ -10814,6 +10819,10 @@ function renderSettings(){
       #explorer .tree{border:1px solid #e5e5e5;background:#fff;border-radius:10px;padding:6px}
       #explorer details{margin:4px 0;border:1px solid #eee;border-radius:8px;background:#fafafa}
       #explorer details>summary{position:relative;display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:grab;user-select:none}
+      @media (max-width:480px){
+        #explorer details>summary{flex-wrap:wrap;overflow-wrap:anywhere}
+        #explorer summary .task-name{flex-basis:100%}
+      }
       #explorer details.task>summary{background:#fff;font-weight:600;border-bottom:1px solid #ececec}
       #explorer details.cat>summary{font-weight:700;background:#f4f6fb}
       #explorer .task-name{flex:1;min-width:0}
@@ -25960,22 +25969,46 @@ function renderInventory(){
   });
 }
 
+function renderWorkspaceStartup(failed = false){
+  const content = document.getElementById("content");
+  if (!content) return;
+  if (failed && content.querySelector("[data-workspace-load-error]")) return;
+  if (!failed && content.querySelector("[data-workspace-loading]")) return;
+  setAppSettingsContext("default");
+  wireDashboardSettingsMenu();
+  content.innerHTML = failed ? `
+    <div class="container signed-out-container">
+      <section class="block signed-out-message" data-workspace-load-error>
+        <h2>Workspace couldn’t load</h2>
+        <p>Reload OMAX to try connecting again.</p>
+        <button type="button" data-workspace-reload>Reload OMAX</button>
+      </section>
+    </div>` : `
+    <div class="container signed-out-container">
+      <section class="block signed-out-message" data-workspace-loading>
+        <h2>Loading your workspace</h2>
+        <p>Connecting to OMAX and loading your data.</p>
+      </section>
+    </div>`;
+  content.querySelector("[data-workspace-reload]")?.addEventListener("click", () => location.reload());
+}
+
 function renderSignedOut(){
   const content = document.getElementById("content"); if (!content) return;
+  if (content.querySelector("[data-workspace-sign-in]")) return;
   setAppSettingsContext("default");
   wireDashboardSettingsMenu();
   content.innerHTML = `
-    <div class='container signed-out-container'>
-      <div class='block signed-out-message'>
-        <h3>Sign in to view your workspace</h3>
-        <p class='small'>Use your maintenance login to sync tasks, hours, and inventory across the shop.</p>
-        <ul class='signed-out-tips'>
-          <li>Track machine hours and log maintenance in one place.</li>
-          <li>Share the same schedules, inventory, and orders with the team.</li>
-          <li>Automatic backups keep your latest changes ready on any device.</li>
-        </ul>
-      </div>
+    <div class="container signed-out-container">
+      <section class="block signed-out-message">
+        <h2>Sign in to view your workspace</h2>
+        <p>Use your maintenance login to open the shared OMAX workspace.</p>
+        <button type="button" class="auth-button auth-button-primary" data-workspace-sign-in>Sign In</button>
+      </section>
     </div>`;
+  content.querySelector("[data-workspace-sign-in]").addEventListener("click", () => {
+    document.getElementById("btnSignIn")?.click();
+  });
 }
 
 function formatOrderCurrency(value){

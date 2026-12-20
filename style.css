@@ -1823,8 +1823,17 @@ body.modal-open .auth-bar {
   position: absolute;
 }
 .cost-layout.has-custom-layout .dashboard-window{
-  min-width: 300px;
+  min-width: min(300px, 100%);
   min-height: 200px;
+}
+.cost-layout.has-custom-layout.responsive-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cost-layout.has-custom-layout.responsive-flow .dashboard-window {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
 }
 .dashboard-layout:not(.has-custom-layout) .dashboard-window[data-dashboard-window="pumpChart"] {
   grid-column: 1 / -1;
@@ -2154,21 +2163,22 @@ body.modal-open .auth-bar {
   background: #f7f9fc;
 }
 .signed-out-container {
-  grid-template-columns: minmax(280px, 480px);
+  grid-template-columns: minmax(0, 480px);
   justify-content: center;
 }
 .signed-out-message {
-  max-width: 480px;
+  padding: clamp(18px, 4vw, 32px);
 }
-.signed-out-tips {
-  margin: 12px 0 0;
-  padding-left: 18px;
-  color: #42506c;
-  font-size: 13px;
+.signed-out-message h2 {
+  margin: 0 0 8px;
+  font-size: clamp(19px, 4vw, 23px);
+}
+.signed-out-message p {
+  margin: 0 0 16px;
   line-height: 1.5;
 }
-.signed-out-tips li + li {
-  margin-top: 6px;
+.signed-out-message p:last-child {
+  margin-bottom: 0;
 }
 .next-due-preview-card {
   margin-top: 16px;
@@ -3053,6 +3063,8 @@ body.modal-open .auth-bar {
 
 .job-category-indicator-wrapper {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-start;
   align-items: center;
   margin: 16px 0 8px;
@@ -3069,6 +3081,8 @@ body.modal-open .auth-bar {
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .job-category-indicator-select {
@@ -3082,7 +3096,7 @@ body.modal-open .auth-bar {
   color: var(--job-category-accent, #243656);
   text-decoration: underline;
   cursor: pointer;
-  min-width: 140px;
+  min-width: min(140px, 100%);
   max-width: 100%;
   line-height: 1.4;
 }

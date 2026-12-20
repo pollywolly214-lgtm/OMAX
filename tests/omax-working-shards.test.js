@@ -27,10 +27,10 @@ function fake({afterPut}={}){
   };
   const storage={ref:()=>({child:path=>({
     put:async(blob,opts)=>{
-      uploads++;
+      const uploadNumber = ++uploads;
       if(files.has(path))throw Error("immutable overwrite attempt");
       files.set(path,{body:new Uint8Array(await blob.arrayBuffer()),options:opts});
-      if(afterPut)afterPut({state,uploads,files});
+      if(afterPut)afterPut({state,uploads:uploadNumber,files});
     },
     getMetadata:async()=>{
       if(denied)throw Error("permission-denied");
@@ -82,7 +82,25 @@ test("unverified downloaded shard fails with no Firestore changes",async()=>{
   const e=fake({afterPut:()=>e.tamper()});
   await assert.rejects(T.stage(e.args),/SHA-256 mismatch/);
   assert.equal(e.stats().writes,0);
-  assert.ok(e.stats().uploads>0);
+  assert.equal(e.stats().uploads,4);
+  assert.ok([...e.files.keys()].every(path=>!path.includes("/_manifest/")));
+});
+test("a failed Storage batch drains in-flight work before returning and starts no later batch",async()=>{
+  const started=[];
+  const inFlight=Promise.withResolvers();
+  const failure=Error("test shard failed");
+  let settled=false;
+  const result=S.forEachStorageBatch([0,1,2,3,4,5],async shard=>{
+    started.push(shard);
+    if(shard===0)throw failure;
+    if(shard===3)await inFlight.promise;
+  }).finally(()=>{settled=true;});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(started,[0,1,2,3]);
+  assert.equal(settled,false);
+  inFlight.resolve();
+  await assert.rejects(result,error=>error===failure);
+  assert.deepEqual(started,[0,1,2,3]);
 });
 test("denied Storage get fails closed",async()=>{
   const e=fake({afterPut:()=>e.deny()});

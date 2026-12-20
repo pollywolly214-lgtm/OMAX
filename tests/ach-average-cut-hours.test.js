@@ -133,6 +133,7 @@ function writerHarness(remoteState, baseline = remoteState){
       await callback({ get:async()=>({ exists:true, data:()=>clone(cloud) }), set(ref,state){ next=clone(state); } });
       cloud = next; commits++;
     } }, docRef:{ path:"workspaces/ach-fixture/app/state" } },
+    authoritativeBackendMode:"legacy",
     inventoryIdentityRepairAuthorizations:new Map(), canWriteCloud:()=>true,
     validateCuttingJobDeletionSave:()=>({ valid:true }), validateCuttingJobHistoryRestoreSave:()=>({ valid:true }),
     cuttingJobDeletionSafetyBaseline:state=>state, readLocalStateBackup:()=>null,
