@@ -9,7 +9,7 @@ function harness(){
   const generatedEmail=randomBytes(8).toString("hex")+"@example.invalid",generatedSecret=randomBytes(24).toString("base64");
   const emailEl={value:"",focus:()=>calls.emailFocus++,select:()=>calls.select++},passEl={value:"",focus:()=>calls.passFocus++},button={disabled:false};
   const form={setAttribute(){},querySelector:()=>button,requestSubmit(){calls.submit++;this.pending=this.onsubmit({preventDefault(){}});}};
-  const env={FB:{user:null,auth:{signInWithEmailAndPassword:async(email,password)=>{calls.firebase++;calls.correctPath=email===generatedEmail&&password===generatedSecret;return{user:{uid:"fixture"}};},signOut:async()=>calls.signOut++}},modal:{},document:{activeElement:null},form,emailEl,passEl,btnIn:{},btnOut:{},btnClose:{},showModal:()=>calls.open++,hideModal:()=>calls.hide++,alert:message=>calls.alerts.push(message)};
+  const env={FB:{user:null,auth:{signInWithEmailAndPassword:async(email,password)=>{calls.firebase++;calls.correctPath=email===generatedEmail&&password===generatedSecret;return{user:{uid:"fixture"}};},signOut:async()=>calls.signOut++}},modal:{},document:{activeElement:null},form,emailEl,passEl,btnIn:{},btnOut:{},btnClose:{},showModal:()=>{calls.open++;emailEl.focus();},hideModal:()=>calls.hide++,alert:message=>calls.alerts.push(message)};
   vm.createContext(env);vm.runInContext(editable+"\n"+handlers+"\nthis.handle=handleLoginShortcut;",env);
   return{env,calls,form,button,fill(){emailEl.value=generatedEmail;passEl.value=generatedSecret;},emailOnly(){emailEl.value=generatedEmail;},run:extra=>env.handle({key:"s",ctrlKey:true,target:{tagName:"BODY"},preventDefault:()=>calls.prevented++,...extra})};
 }
@@ -43,4 +43,17 @@ test("editable-focus, signed-in, modifier and repeat guards remain effective eve
 test("password-manager attributes and existing Firebase LOCAL persistence are retained",()=>{
   assert.match(html,/<form id="authForm"[^>]*autocomplete="on"/);assert.match(html,/<input id="authEmail"[^>]*name="email"[^>]*autocomplete="username"/);assert.match(html,/<input id="authPass"[^>]*type="password"[^>]*autocomplete="current-password"/);
   assert.match(core,/setPersistence\(firebase\.auth\.Auth\.Persistence\.LOCAL\)/);
+});
+test("opening by button focuses email and Escape returns focus to the trigger",()=>{
+  const modal={style:{display:"none"},addEventListener(_event,handler){this.keydown=handler;}};
+  const seen=[];
+  const trigger={isConnected:true,focus:()=>seen.push("trigger")};
+  const context=vm.createContext({modal,emailEl:{focus:()=>seen.push("email")},document:{activeElement:trigger}});
+  const modalHandlers=core.slice(core.indexOf("  let signInTrigger"),start);
+  vm.runInContext(modalHandlers+"\nthis.show=showModal;",context);
+  context.show();
+  assert.equal(modal.style.display,"flex");
+  modal.keydown({key:"Escape",preventDefault:()=>seen.push("cancel")});
+  assert.equal(modal.style.display,"none");
+  assert.deepEqual(seen,["email","cancel","trigger"]);
 });

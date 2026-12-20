@@ -2673,8 +2673,24 @@ async function initFirebase(){
   const passEl   = $("#authPass");
   const btnClose = $("#authClose");
 
-  const showModal = ()=>{ if (modal) modal.style.display = "flex"; };
-  const hideModal = ()=>{ if (modal) modal.style.display = "none"; };
+  let signInTrigger = null;
+  const showModal = ()=>{
+    if (!modal) return;
+    if (modal.style.display !== "flex") signInTrigger = document.activeElement;
+    modal.style.display = "flex";
+    emailEl?.focus();
+  };
+  const hideModal = ()=>{
+    if (!modal) return;
+    modal.style.display = "none";
+    if (signInTrigger?.isConnected && !signInTrigger.disabled) signInTrigger.focus();
+    signInTrigger = null;
+  };
+  modal?.addEventListener("keydown", event=>{
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    hideModal();
+  });
 
   async function ensureEmailPassword(email, password){
     if (!email || !password) throw new Error("Email and password required.");
@@ -2718,7 +2734,6 @@ async function initFirebase(){
     event.preventDefault();
     if (authSubmitting) return;
     showModal();
-    emailEl?.focus();
     emailEl?.select();
   };
   window.addEventListener("keydown", handleLoginShortcut);
