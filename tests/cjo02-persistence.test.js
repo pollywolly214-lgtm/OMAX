@@ -45,6 +45,7 @@ function harness(flags={}){
   const calls={reads:0,writes:0,adoptions:0,suspensions:0,preflights:0,merges:0};
   let localVersion=0,allowed=true,live=clone(source);
   const context=vm.createContext({
+    authoritativeBackendMode:"legacy",
     window:{OMAXAtomicPersistence:atomic,CuttingFileContentFirewall:firewall,__lastLoadedCloudState:clone(source),__loadedCloudRevisionForSaveGuard:7},
     inventoryIdentityRepairAuthorizations:new Map(),FB:{ready:true,user:{uid:"fixture"},db:remote.db,docRef:remote.docRef},
     canWriteCloud:()=>allowed,getCloudSyncClientId:()=>"fixture",scanAuthoritativeCutFileContent:firewall.scanCuttingFileContent,
@@ -222,6 +223,7 @@ test("caller corrections are frozen before awaiting the authoritative baseline",
 test("production adapter checks the complete live baseline, including unsaved unrelated data",()=>{
   const source=base(),live=clone(source);
   const context=vm.createContext({
+    authoritativeBackendMode:"legacy",
     window:{CuttingJobChronology:{createMutationApi:env=>env},__lastLoadedCloudState:clone(source),__loadedCloudRevisionForSaveGuard:7},
     FB:{user:{uid:"fixture"}},
     canWriteCloud:()=>true,hasPendingLocalChanges:false,isVercelPreviewRuntime:()=>false,lastLocalMutationAt:0,

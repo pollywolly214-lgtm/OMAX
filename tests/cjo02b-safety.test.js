@@ -11,7 +11,7 @@ const clone=value=>structuredClone(value);
 function context(state,extra={}){
   const effects=[],toastMessages=[],stop=name=>()=>{effects.push(name);throw Error("Unexpected "+name);};
   const c=vm.createContext({window:{...state,CuttingJobHistory:history},cuttingJobs:state.cuttingJobs,completedCuttingJobs:state.completedCuttingJobs,deletedItems:state.deletedItems,
-    cloneStructured:clone,console,JOB_RATE_PER_HOUR:200,JOB_BASE_COST_PER_HOUR:45,
+    cloneStructured:clone,canWriteCloud:()=>true,console,JOB_RATE_PER_HOUR:200,JOB_BASE_COST_PER_HOUR:45,
     refreshGlobalCollections(){},purgeExpiredDeletedItems:stop("purge"),genId:stop("new ID"),
     saveCloudNow:stop("cloud save"),saveCloudDebounced:stop("debounced save"),persistJobChanges:stop("persist"),
     promptCreateCategory:stop("category"),reorderPriorities:stop("priority"),normalizeAllPriorities:stop("normalize"),
@@ -45,14 +45,16 @@ for(const mixed of [false,true]){
   for(const type of ["job","completed-job"])test(label+" actual "+type+" restore retains trash and never saves",()=>{
     const state=domain(mixed);state.deletedItems.push({id:"trash",type,payload:{id:"restore",name:"restore",cutNumber:"C010"}});
     const before=clone(state),h=context(state);
-    vm.runInContext(slice(core,"function applyRestoreByType(","function snapshotWorkspaceForTrash("),h.c);
+    vm.runInContext(slice(core,"function applyRestoreByType(","function snapshotWorkspaceForTrash(")+slice(core,"function cuttingJobDeletionFailure(","function saveCloudNowForHistory("),h.c);
     const direct=h.c.applyRestoreByType(state.deletedItems[0],0);assert.equal(direct.blocked,true);
     const result=h.c.restoreDeletedItem("trash");assert.equal(result.ok,false);assert.equal(result.blocked,true);
     assert.deepEqual(state,before);assert.deepEqual(h.effects,[]);
   });
   for(const [name,marker] of [["dashboard add",'jobForm?.addEventListener("submit"'],["Jobs add",'document.getElementById("addJobForm")?.addEventListener("submit"']])test(label+" actual "+name+" handler stops before dependent mutation",async()=>{
     const state=domain(mixed),before=clone(state);let handler;
-    const form={addEventListener(event,fn){assert.equal(event,"submit");handler=fn;}},h=context(state,{jobForm:form,document:{getElementById(id){assert.equal(id,"addJobForm");return form;}}});
+    const form={querySelectorAll:()=>[],addEventListener(event,fn){assert.equal(event,"submit");handler=fn;}};
+    const h=context(state,{jobForm:form,document:{getElementById:id=>id==="addJobForm"?form:null}});
+    vm.runInContext(slice(renderers,"function setNewCuttingJobFeedback(", "// The old browser key"),h.c);
     const a=renderers.indexOf(marker),b=renderers.indexOf("\n  });",a);assert.ok(a>=0&&b>a);
     vm.runInContext(renderers.slice(a,b+6),h.c);
     const pending=JSON.stringify([h.c.pendingNewJobFiles,h.c.pendingSecureCloudJobFiles]),result=await handler({preventDefault(){}});
@@ -68,7 +70,7 @@ for(const mixed of [false,true]){
 }
 test("reviewed payload cannot enter direct restore into an otherwise legacy domain",()=>{
   const state={cuttingJobs:[],completedCuttingJobs:[],deletedItems:[{id:"trash",type:"job",payload:canonical("restored","2026-10-05")}]},before=clone(state),h=context(state);
-  vm.runInContext(slice(core,"function applyRestoreByType(","function snapshotWorkspaceForTrash("),h.c);
+  vm.runInContext(slice(core,"function applyRestoreByType(","function snapshotWorkspaceForTrash(")+slice(core,"function cuttingJobDeletionFailure(","function saveCloudNowForHistory("),h.c);
   assert.equal(h.c.restoreDeletedItem("trash").requiresCoordinator,true);assert.deepEqual(state,before);assert.deepEqual(h.effects,[]);
 });
 for(const [name,source,start,end,extra] of [
@@ -82,12 +84,15 @@ for(const [name,source,start,end,extra] of [
   const result=await handler();assert.equal(result.blocked,true);assert.deepEqual(h.effects,[]);assert.deepEqual(h.toastMessages,["Chronology review required"]);
 });
 test("actual repair UI disables a blocked audit and reports a late blocker without success",async()=>{
-  const state=domain(true),categories=folders(),callbacks={},repairRun={disabled:false,addEventListener:(_,fn)=>callbacks.run=fn},repairAudit={addEventListener:(_,fn)=>callbacks.audit=fn};
-  const h=context(state,{repairRun,repairAudit,lastRepairAudit:null,status:{textContent:""},rows:{dataset:{}}});
+  const state=domain(true),categories=folders(),callbacks={audit:[]};
+  const repairRun={disabled:false,addEventListener:(_,fn)=>callbacks.run=fn};
+  const repairAudit={addEventListener:(_,fn)=>callbacks.audit.push(fn)};
+  const h=context(state,{repairRun,repairAudit,lastRepairAudit:null,status:{textContent:""},rows:{dataset:{}},document:{getElementById:()=>null}});
   h.c.window.auditCuttingJobHistoryRepair=()=>repair.audit(state,categories,{baseline:state});
   h.c.window.runCuttingJobHistoryRepair=()=>repair.repair({state:()=>state,categories:()=>categories},{confirmed:true});h.c.window.confirm=()=>true;
   vm.runInContext(slice(core,'  repairAudit?.addEventListener("click"','  window.openReviewedCuttingJobImporter='),h.c);
-  callbacks.audit();assert.equal(repairRun.disabled,true);assert.match(h.c.status.textContent,/Audit blocked:.*Chronology/);
+  for(const callback of callbacks.audit)await callback();
+  assert.equal(repairRun.disabled,true);assert.match(h.c.status.textContent,/Audit blocked:.*Chronology/);
   h.c.lastRepairAudit={blockingError:""};await callbacks.run();assert.match(h.c.status.textContent,/Repair not completed:.*Chronology/);
   const result=JSON.parse(h.c.rows.dataset.lastRepairResult);assert.equal(result.blocked,true);assert.equal(result.saveCompleted,false);assert.deepEqual(h.effects,[]);
 });

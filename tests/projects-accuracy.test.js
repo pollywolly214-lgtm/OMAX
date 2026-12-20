@@ -16,7 +16,8 @@ test("ACC02 historical recorded duration overrides zero and positive estimates i
     const record=imported("historical","616-CUT-P01-L001",{estimateHours}),before=structuredClone(record),seen=[];
     const result=api.financials(record,copy=>{seen.push(copy);return profit(copy);},false,true);
     assert.equal(result.hours,3.5);assert.equal(result.hoursSource,"actualHours");assert.equal(result.processing,157.5);assert.equal(result.material,20);assert.equal(result.totalCost,177.5);assert.equal(result.net,522.5);
-    assert.equal(seen[0].estimateHours,3.5);assert.notEqual(seen[0],record);assert.deepEqual(record,before);assert.equal(profit(record).hours,estimateHours);
+    assert.equal(seen[0].estimateHours,3.5);assert.notEqual(seen[0],record);assert.deepEqual(record,before);
+    assert.equal(profit(record).hours,estimateHours||3.5,"shared profit uses verified actuals for zero stored hours");
   }
 });
 test("ACC02 active and current completed jobs retain stored Hours Taken despite stale progress hours",()=>{

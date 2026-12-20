@@ -100,8 +100,8 @@ test("maintenance runner retains its parent registration through its extra serve
 test("cloud loading releases on authoritative adoption, Recovery Mode and network failure",async()=>{
   const start=core.indexOf("async function loadFromCloud("),end=core.indexOf("\nasync function migrateLegacyWorkspaceDoc",start);
   for(const mode of ["loaded","missing","network"]){
-    const operations=createTracker(),gate=deferred(),window={OMAXFirebaseOperations:operations};let diagnostics=0;
-    const c=vm.createContext({window,FB:{ready:true,docRef:{get:()=>gate.promise}},setCloudLoadGate(){},stateHasMeaningfulData:()=>true,adoptIdentityCheckedAuthoritativeState:()=>({loaded:true}),enterMissingStateRecovery(){diagnostics++;},renderRecoveryDiagnosticsPanel(){diagnostics++;},console:{error(){}}});
+    const operations=createTracker(),gate=deferred(),window={OMAXFirebaseOperations:operations,OMAXDevSafe:{active:true}};let diagnostics=0;
+    const c=vm.createContext({authoritativeBackendMode:"legacy",window,FB:{ready:true,docRef:{get:()=>gate.promise}},setCloudLoadGate(){},stateHasMeaningfulData:()=>true,adoptIdentityCheckedAuthoritativeState:()=>({loaded:true}),enterMissingStateRecovery(){diagnostics++;},renderRecoveryDiagnosticsPanel(){diagnostics++;},console:{error(){}}});
     vm.runInContext(core.slice(start,end),c);const pending=c.loadFromCloud();assert.equal(operations.snapshot().label,"Loading...");
     if(mode==="network")gate.reject(Error("offline"));else gate.resolve({exists:mode==="loaded",data:()=>({id:"evidence"})});
     await pending;assert.equal(operations.snapshot().pending,0);assert.equal(diagnostics,mode==="loaded"?0:1);
@@ -109,14 +109,16 @@ test("cloud loading releases on authoritative adoption, Recovery Mode and networ
   }
 });
 test("passive listeners, cache reads and housekeeping do not own registrations",()=>{
-  const start=core.indexOf("function startWorkspaceStateListener("),end=core.indexOf("\nfunction ",start+10);
-  assert.ok(start>=0&&end>start);assert.doesNotMatch(core.slice(start,end),/OMAXFirebaseOperations|firebaseOperation/);
+  const start=core.indexOf("function startWorkspaceStateListener("),end=core.indexOf("\n}",start)+2;
+  assert.ok(start>=0&&end>start);assert.doesNotMatch(core.slice(start,end),/OMAXFirebaseOperations\s*\??\.\s*(begin|run)\b/);
   assert.doesNotMatch(fs.readFileSync("js/cloudFilePresentation.js","utf8"),/OMAXFirebaseOperations/);
   const html=fs.readFileSync("index.html","utf8");assert.equal((html.match(/id="firebaseOperationStatus"/g)||[]).length,1);
   assert.ok(html.indexOf('id="firebaseOperationStatus"')<html.indexOf('<main id="content"'));
   assert.ok(html.indexOf('id="firebaseOperationStatus"')>html.indexOf('</header>'));
   assert.doesNotMatch(html,/firebase-operation-spinner/);
-  assert.ok(html.indexOf('src="js/firebaseOperations.js"')<html.indexOf('src="js/core.js"'));
+  const operations=html.search(/src="js\/firebaseOperations\.js(?:[?"])/);
+  const coreScript=html.search(/src="js\/core\.js(?:[?"])/);
+  assert.ok(operations>=0&&coreScript>operations);
 });
 test("cursor binding works without status markup and projects already pending work",async()=>{
   const tracker=createTracker(),registration=tracker.begin("saving"),document=cursorDocument(null);

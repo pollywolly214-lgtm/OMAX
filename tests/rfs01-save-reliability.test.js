@@ -6,7 +6,7 @@ const clone=structuredClone,core=fs.readFileSync("js/core.js","utf8"),calendar=f
 function fn(source,name){const start=source.search(new RegExp("^(?:async )?function "+name+"\\(","m"));assert.ok(start>=0,name);return source.slice(start,source.indexOf("\n}",start)+2);}
 function listenerHarness(){
   let callback,recovery=0,adopts=0,loads=0;const window={location:{search:""},__recoveryInspectMode:false};
-  const c=vm.createContext({window,FB:{ready:true,docRef:{onSnapshot:cb=>{callback=cb;return()=>{};}}},workspaceStateUnsubscribe:null,
+  const c=vm.createContext({authoritativeBackendMode:"legacy",MCAP_SHARDED_WRITES_ACTIVE:false,window,FB:{ready:true,docRef:{onSnapshot:cb=>{callback=cb;return()=>{};}}},workspaceStateUnsubscribe:null,
     getCloudSyncClientId:()=>"fixture",isRecoveryMode:()=>window.__recoveryInspectMode,lastAppliedCloudRevision:10,lastLocalMutationAt:0,hasPendingLocalChanges:false,
     stateHasMeaningfulData:s=>!!s?.inventory?.length,checkAuthoritativeIdentityIntegrity:s=>identity.integrity(s),
     enterMissingStateRecovery:()=>{window.__recoveryInspectMode=true;recovery++;},loadFromCloud:async()=>{loads++;},
@@ -43,7 +43,7 @@ function calendarHarness(options={}){
   const db={async runTransaction(callback){let queued;const result=await callback({get:async()=>{reads++;if(commits&&options.readFailure)throw Error("backend unavailable");const state=clone(cloud);if(commits)options.readback?.(state);return snapshot(state);},set:(_ref,state)=>{queued=clone(state);}});if(queued){if(options.reject)throw Object.assign(Error("denied"),{code:"permission-denied"});cloud=queued;commits++;if(options.loseAck)throw Error("ack lost");}return result;}};
   const ref={path:"workspaces/fixture/app/state",firestore:db,get:async()=>{gets++;return snapshot(listener);}};
   const window={OMAXMaintenanceCalendarIntegrity:integrity,__loadedCloudRevisionForSaveGuard:7};
-  const c=vm.createContext({window,FB:{ready:true,user:{uid:"fixture"},app:{options:{projectId:"fixture"}},db,docRef:ref},
+  const c=vm.createContext({authoritativeBackendMode:"legacy",MCAP_SHARDED_WRITES_ACTIVE:false,window,FB:{ready:true,user:{uid:"fixture"},app:{options:{projectId:"fixture"}},db,docRef:ref},
     snapshotState:()=>clone(local),compactStateForStorage:s=>s,readCurrentCloudStateReadOnly:async()=>(await ref.get({source:"server"})).data(),
     canWriteCloud:()=>!suspensions.length&&!window.separateBlocker,refreshGlobalCollections(){for(const field of ["maintenanceTasksV2","maintenanceCalendarInstancesV2","maintenanceOccurrencesV2"])if(window[field])local[field]=clone(window[field]);},undoStack:[],redoStack:[],currentSnapshotJSON:"before",
     persistLocalStateBackup(){},renderRecoveryDiagnosticsPanel(){},saveCloudNow:async saveOptions=>{
@@ -82,7 +82,7 @@ test("calendar does not replace its acknowledged revision with a newer listener 
 
 test("calendar popup display helpers cannot mutate history, recurrence or occurrence maps",()=>{
   const source=fixture(),task=source.tasksInterval[0],before=clone(source),bubble={querySelector:()=>null,addEventListener(){}};
-  const c=vm.createContext({window:{...source,OMAXMaintenanceTaskArchive:require("../js/maintenanceTaskArchive")},findCalendarTaskMeta:()=>({task,mode:"interval"}),
+  const c=vm.createContext({authoritativeBackendMode:"legacy",MCAP_SHARDED_WRITES_ACTIVE:false,window:{...source,OMAXMaintenanceTaskArchive:require("../js/maintenanceTaskArchive")},findCalendarTaskMeta:()=>({task,mode:"interval"}),
     normalizeDateKey:value=>value,parseDateLocal:()=>null,escapeHtml:String,configuredTaskDurationDailyHours:()=>8,formatCalendarDayHours:String,
     ensureTaskManualHistory:value=>{value.manualHistory[0].estimatedDailyHours=8;return value.manualHistory;},
     getOccurrenceNoteForTask:value=>{value.occurrenceNotes={};return "";},getOccurrenceHoursForTask:()=>null,
