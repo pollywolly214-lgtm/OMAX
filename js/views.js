@@ -4144,6 +4144,7 @@ function viewJobs(){
               </div>
               <div class="job-main-dates" title="Start Date → Completion Date">${startTxt} → ${completedTxt}</div>
               <div class="job-main-summary small muted">Hours Taken: ${estimateDisplay}</div>
+              ${window.OMAXPlateUI?.historyLabel(job.id) || ""}
             </div>
           </td>
           <td class="job-col job-col-estimate job-col-locked" data-history-requires-edit="${job.id}">${estimateDisplay}</td>
@@ -4585,6 +4586,7 @@ function viewJobs(){
                 </button>`}
           </td>
           <td class="job-col job-col-actions">
+            ${window.OMAXPlateUI?.startButton(j.id) || ""}
             <div class="job-actions">
               <button type="button" class="job-actions-trigger" data-job-actions-toggle="${j.id}" aria-haspopup="true" aria-expanded="false" aria-controls="${esc(actionMenuId)}">
                 <span class="job-actions-trigger-label">Actions</span>
@@ -4783,6 +4785,7 @@ function viewJobs(){
           </div>
         </div>
         <div class="job-onedrive-status small muted">${esc(oneDriveStatusLabel)}</div>
+        ${window.OMAXPlateUI?.panel(false) || ""}
         ${!addFormOpen && pendingFileCount
           ? `<div class="job-add-indicator" role="status" aria-live="polite">${pendingSummary}</div>`
           : ""}
@@ -5311,6 +5314,7 @@ function viewInventoryMaterial(model){
         </label>
       </div>
       ${window.inventoryMaterialMutationApi?.isBusy() ? `<p role="status">Saving material change — waiting for confirmation…</p>` : ""}
+      ${window.OMAXPlateUI?.panel(true) || ""}
       <div class="material-table-wrap">${body}</div>
     </div>
     <div class="cost-receipt-modal" id="orderLinkRepairModal" role="dialog" aria-modal="true" aria-hidden="true" hidden>

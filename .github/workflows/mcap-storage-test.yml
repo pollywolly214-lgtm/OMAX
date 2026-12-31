@@ -6,6 +6,11 @@ on:
       - "index.html"
       - "style.css"
       - "js/router.js"
+      - "js/views.js"
+      - "js/calendar.js"
+      - "js/plateInventory*.js"
+      - "assets/plate-inventory.css"
+      - "tests/plate-inventory.browser.cjs"
       - "tests/*.test.js"
       - "js/omax*.js"
       - "js/core.js"
@@ -158,11 +163,14 @@ jobs:
           node --check tests/mcap-active-browser-readonly.browser.cjs
           node --check tests/mcap-active-browser-save.browser.cjs
           node --check tests/mcap-specialized-browser.browser.cjs
+          node --check js/plateInventory.js
+          node --check js/plateInventoryUi.js
           node --check tests/mcap-recovery-browser.browser.cjs
           node --check tests/fixtures/mcap-active-browser.cjs
           node --check tests/fixtures/mcap-firebase-browser-write-mock.js
           node --check tests/fixtures/mcap-firebase-browser-mock.js
           node --test --test-concurrency=1 tests/mcap-browser-smoke.browser.cjs tests/mcap-active-browser-readonly.browser.cjs tests/mcap-active-browser-save.browser.cjs tests/mcap-specialized-browser.browser.cjs tests/mcap-recovery-browser.browser.cjs tests/purchase-orders.browser.cjs
+          node --test tests/plate-inventory.browser.cjs
 
   real-firebase-browser:
     name: Actual Firebase SDK browser (${{ matrix.suite }}) with Auth, Firestore and Storage emulators

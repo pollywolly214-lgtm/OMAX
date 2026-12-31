@@ -195,11 +195,23 @@ async function realFirebaseBrowser(t,additional){
       return route.continue();
     };
     await a.route(commitUrls,latency);await a.route(objectUrls,latency);
-    try{job=await a.evaluate(()=>createCuttingJob({id:"emulator_job",name:"Synthetic emulator cut",cat:"mcap-project",projectNumber:"1241",startISO:"2026-11-21",dueISO:"2026-11-22",estimateHours:2,chargeRate:200,costRate:45,material:"Steel",materialCost:10,materialQty:1,priority:1,manualLogs:[],files:[],notes:"Retain exact note"}));}
+    try{job=await a.evaluate(()=>createCuttingJob({id:"emulator_job",name:"Synthetic emulator cut",cat:"mcap-project",projectNumber:"1241",startISO:"2026-11-21",dueISO:"2026-11-22",estimateHours:2,chargeRate:200,costRate:45,material:window.__lastLoadedCloudState.inventoryMaterials.types[0].name,materialCost:10,materialQty:1,priority:1,manualLogs:[],files:[],notes:"Retain exact note"}));}
     finally{await a.unroute(commitUrls,latency);await a.unroute(objectUrls,latency);}
     assert.equal(delayed,true,"Real final chronology proof exceeded the legacy deadline");assert.equal(job.saved,true,JSON.stringify(job));
+    const issued=await a.evaluate(()=>{
+      const state=window.__lastLoadedCloudState,job=state.cuttingJobs.find(row=>row.id==="emulator_job");
+      const plate=OMAXPlateInventory.options(state,job).find(item=>item.typeId===state.inventoryMaterials.types[0].id && item.rowIndex===0 && item.colIndex===0);
+      return savePlateMovement({action:"start",revision:state.syncMeta.rev,jobId:job.id,key:plate.key,specChecked:true});
+    });
+    assert.ok(issued.saved && issued.verified && !issued.requiresReload,issued.error);
+    const started=await read(a);
+    assert.equal(started.inventoryMaterials.sheets[started.inventoryMaterials.types[0].id].rows[0].values[0],"18");
+    assert.deepEqual(started.inventoryTransactions.slice(0,-1),before.inventoryTransactions);
+    assert.equal(started.inventoryTransactions.at(-1).jobId,"emulator_job");
     const complete=await a.evaluate(()=>completeCuttingJob("emulator_job",{completedAtISO:"2026-11-22"}));assert.equal(complete.saved,true,JSON.stringify(complete));
-    const saved=await read(a),changed=new Set(["waterQualityChecks","pumpEff","inventoryMaterials","cuttingJobs","completedCuttingJobs","syncMeta"]);
+    const saved=await read(a),changed=new Set(["waterQualityChecks","pumpEff","inventoryMaterials","inventoryTransactions","cuttingJobs","completedCuttingJobs","syncMeta"]);
+    assert.deepEqual(saved.inventoryTransactions,started.inventoryTransactions);
+    assert.deepEqual(saved.inventoryMaterials,started.inventoryMaterials);
     for(const key of Object.keys(before))if(!changed.has(key))assert.deepEqual(saved[key],before[key],key);
     assert.equal(saved.waterQualityChecks.filter(row=>row.id==="emulator_water").length,1);
     assert.equal(saved.pumpEff.entries.find(row=>row.id==="emulator_pump").rpm,500);
