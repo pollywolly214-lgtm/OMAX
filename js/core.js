@@ -4928,7 +4928,9 @@ const cuttingJobChronologyMutationApi = window.CuttingJobChronology?.createMutat
     if(adopted){window.__cuttingJobDisplayUnconfirmed=false;refreshCuttingJobVerificationNotice();}
     return adopted;
   },
-  prepareBusinessMutation:(source,operation,options)=>window.CuttingJobDateEditing.prepareMutation(source,operation,{
+  prepareBusinessMutation:(source,operation,options)=>operation.type==="plate"
+    ? window.OMAXPlateInventory.prepare(source,operation,options)
+    : window.CuttingJobDateEditing.prepareMutation(source,operation,{
     ...options,buildCompletedJob,
     normalizePriorities:(list,targetId)=>{
       const target=list.find(job=>job.id===targetId);
@@ -4950,6 +4952,11 @@ const cuttingJobChronologyMutationApi = window.CuttingJobChronology?.createMutat
 });
 
 window.isCuttingJobChronologySaving=()=>cuttingJobChronologyMutationApi?.isBusy?.()===true;
+window.savePlateMovement=operation=>{
+  if (!window.OMAXPlateInventory || window.__inventoryMaterialMutationPending || window.inventoryMaterialMutationApi?.isBusy())
+    return {saved:false,blocked:true,error:"Wait for the material grid to finish saving."};
+  return saveCuttingJobBusinessOperation({...operation,type:"plate"});
+};
 window.cuttingJobChronologyWorkflow = window.CuttingJobChronologyReview?.createWorkflow({
   canWrite:()=>canWriteCloud("cutting-job chronology")&&!hasPendingLocalChanges&&!isVercelPreviewRuntime()&&!window.__lastIndeterminateSave,
   state:()=>getCuttingJobChronologyLocalState(),
@@ -5127,7 +5134,7 @@ window.addEventListener?.("beforeunload",event=>{if(window.maintenanceCalendarCa
 let inventoryMaterialOwnedSuspension = null;
 const inventoryMaterialMutationApi = window.OMAXInventoryMaterialMutations?.createApi({
   operations:window.OMAXFirebaseOperations,
-  canWrite:()=>canWriteCloud("Material Inventory") && FB.ready && Boolean(FB.user) && !isVercelPreviewRuntime() && !window.__lastIndeterminateSave,
+  canWrite:()=>canWriteCloud("Material Inventory") && FB.ready && Boolean(FB.user) && !isVercelPreviewRuntime() && !window.__lastIndeterminateSave && !window.isCuttingJobChronologySaving?.(),
   settle:async()=>{
     await cloudSaveQueue;
     // Do not initiate a normalizing whole-app save from a material action.

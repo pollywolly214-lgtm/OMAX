@@ -2108,14 +2108,16 @@ function showJobBubble(jobId, anchor){
       <div class="bubble-kv"><span>Notes:</span><span>${j.notes || "—"}</span></div>
       ${noteAuto}
       <div class="bubble-actions">
+        ${window.OMAXPlateUI?.startButton(j.id) || ""}
         <button type="button" data-bbl-complete-job="${j.id}">Mark complete</button>
         <button type="button" data-bbl-edit-job="${j.id}">Edit</button>
         <button type="button" class="danger" data-bbl-remove-job="${j.id}">Remove</button>
       </div>`;
     b.querySelector("[data-bbl-complete-job]")?.addEventListener("click", async ()=>{
+      if (window.OMAXPlateUI?.confirmCompletion(j.id) === false) return;
       const completed = typeof completeCuttingJob === "function" ? await completeCuttingJob(j.id) : null;
       if (!completed?.saved || !completed.verified || completed.requiresReload){ toast(completed?.error || "Unable to save job completion"); return completed; }
-      toast("Job marked complete");
+      toast(window.OMAXPlateUI?.completionMessage(j.id) || "Job marked complete");
       hideBubble();
       rerenderCalendarKeepScroll();
       if (typeof window.location === "object" && window.location.hash === "#/jobs" && typeof renderJobs === "function"){

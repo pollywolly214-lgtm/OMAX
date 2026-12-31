@@ -79,7 +79,9 @@ test("table headers, footers, exports, script order and scrolling match the fina
   const modal=context.html.slice(context.html.indexOf('id="costReceiptModal"'),context.html.indexOf('id="costLayout"'));
   for(const heading of ["Unit Cost","Item Subtotal","Total Spend"])assert.equal((modal.match(new RegExp(`>${heading}<`,"g")) || []).length,2);
   assert.ok(modal.includes("Week Total Spend"));assert.ok(modal.includes("Range Total Spend"));assert.match(modal,/data-receipt-range-allocation-note hidden/);
-  const index=fs.readFileSync("index.html","utf8"),css=fs.readFileSync("style.css","utf8");assert.ok(index.indexOf('src="js/purchaseFinancials.js"')<index.indexOf('src="js/views.js"'));
+  const index=fs.readFileSync("index.html","utf8"),css=fs.readFileSync("style.css","utf8");
+  const scripts=Array.from(index.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"/g),match=>match[1]);
+  assert.ok(scripts.includes("js/purchaseFinancials.js") && scripts.indexOf("js/purchaseFinancials.js")<scripts.indexOf("js/views.js"));
   assert.match(css,/#costReceiptModal \.cost-weekly-table-wrap\{[^}]*overflow-x:auto/);assert.match(css,/min-width:1280px/);assert.match(css,/purchase-number\{ text-align:right/);
   assert.equal((renderer.match(/headerRows: \[\["Date", "Purchased Item", "PO Num.", "Part #", "Qty", "Unit Cost", "Item Subtotal", "Shipping", "Tax", "Total Spend"\]\]/g)||[]).length,2);
 });

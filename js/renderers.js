@@ -25125,6 +25125,7 @@ function renderJobs(){
       closeActionMenu();
       closeHistoryActionMenu();
       const id = complete.getAttribute("data-complete-job");
+      if (window.OMAXPlateUI?.confirmCompletion(id) === false) return;
       const completedDay = parseJobDate(todayISO) || new Date();
       completedDay.setHours(12, 0, 0, 0);
       const completionISO = completedDay.toISOString();
@@ -25137,7 +25138,7 @@ function renderJobs(){
       cuttingJobs = Array.isArray(window.cuttingJobs) ? window.cuttingJobs : cuttingJobs;
       completedCuttingJobs = Array.isArray(window.completedCuttingJobs) ? window.completedCuttingJobs : completedCuttingJobs;
       editingJobs.delete(id);
-      toast("Job marked complete");
+      toast(window.OMAXPlateUI?.completionMessage(id) || "Job marked complete");
       renderJobs();
       return;
     }
