@@ -1506,7 +1506,10 @@ body.modal-open .auth-bar {
 .auth-bar #authStatus {
   font-weight: 600;
   color: #05245a;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+.auth-bar .auth-button { flex-shrink: 0; }
 
 .auth-button {
   border: 0;
@@ -1814,6 +1817,17 @@ body.modal-open .auth-bar {
 .dashboard-layout.has-custom-layout .dashboard-window {
   position: absolute;
 }
+#dashboardLayout.responsive-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(320px, 45%)), 1fr));
+  grid-auto-flow: row dense;
+}
+#dashboardLayout.responsive-flow .dashboard-window { position: relative; }
+#dashboardLayout.responsive-flow .dashboard-window > .block { max-width: none; }
+#dashboardLayout.responsive-flow [data-dashboard-window="averageHours"],
+#dashboardLayout.responsive-flow [data-dashboard-window="pumpChart"],
+#dashboardLayout.responsive-flow [data-dashboard-window="waterQuality"] { grid-column: 1 / -1; }
+#dashboardLayout.responsive-flow .pump-chart-wrap { min-height: 450px; }
 .cost-layout.has-custom-layout .dashboard-window{
   min-width: min(300px, 100%);
   min-height: 200px;
@@ -2189,16 +2203,18 @@ body.modal-open .auth-bar {
   text-transform: uppercase;
   color: #5a6b85;
 }
-.total-hours-controls { align-items: flex-end; flex-wrap: nowrap; gap: 6px; margin-bottom: 2px; }
-.total-hours-label { display: flex; align-items: flex-end; gap: 6px; margin: 0; font-weight: 600; flex: 1 1 auto; font-size: 13px; line-height: 1.2; }
-.total-hours-label span { white-space: nowrap; }
-.total-hours-label input { width: 120px; padding: 5px 6px; }
-.total-hours-actions { display: flex; gap: 6px; align-items: center; }
+.dashboard-window > .total-hours-block { padding: 7px 10px; }
+.total-hours-block h3 { margin-bottom: 4px; }
+.total-hours-controls { align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 2px; }
+.total-hours-label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; flex: 1 1 100%; min-width: 0; font-size: 13px; line-height: 1.2; }
+.total-hours-label input { width: 88px; min-width: 76px; padding: 4px 6px; }
+.total-hours-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .total-hours-actions button { align-self: flex-end; padding: 5px 10px; }
 .total-hours-actions .ghost { background: #f5f7fb; color: #1f3a60; border: 1px solid #d8e1ec; }
 .total-hours-actions .ghost:hover { background: #e8eef6; }
-.total-hours-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 2px 0 0; }
+.total-hours-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: 4px 0 0; font-size: 13px; }
 .total-hours-meta span { display: inline-flex; align-items: baseline; line-height: 1.2; }
+.total-hours-meta b { margin-inline: 3px; }
 .total-hours-meta span + span::before { content: "•"; margin-right: 6px; color: #9aa4b2; }
 .total-hours-meta .hint,
 .total-hours-meta .small { margin: 0; }
@@ -4468,9 +4484,6 @@ body.job-naming-open {
   .dashboard-top { flex-direction: column; }
   .total-hours-block,
   .next-due-block { max-width: none; margin-left: 0; }
-  .total-hours-controls { flex-wrap: wrap; }
-  .total-hours-label { flex: 1 1 160px; }
-  .total-hours-label span { white-space: normal; }
   .cost-info-panel { padding:32px 16px; }
   .cost-info-panel-card { padding:24px 24px 28px; max-height:85vh; }
   .cost-info-grid { grid-template-columns:1fr; }
@@ -6584,7 +6597,7 @@ button.job-cloud-preview-button { display: block; width: min(100%, 340px); margi
     top:auto !important;
     width:100% !important;
     height:auto !important;
-    min-height:220px;
+    min-height:0;
   }
   .dashboard-layout.has-custom-layout .dashboard-window > .block {
     height:auto;

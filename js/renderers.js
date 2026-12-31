@@ -3059,7 +3059,7 @@ function setDashboardWindowStyle(win, box){
 
 function updateDashboardRootSize(state, layoutOverride){
   if (!state.root) return;
-  if (!state.root.classList.contains("has-custom-layout")){
+  if (!state.root.classList.contains("has-custom-layout") || state.root.classList.contains("responsive-flow")){
     state.root.style.minHeight = "";
     state.root.style.paddingBottom = "";
     return;
@@ -3073,7 +3073,16 @@ function updateDashboardRootSize(state, layoutOverride){
 
 function applyDashboardLayout(state){
   if (!state.root) return;
-  if (!state.root.classList.contains("has-custom-layout")){
+  const custom = state.root.classList.contains("has-custom-layout");
+  const responsiveLayout = custom ? getResponsiveLayout(state, DASHBOARD_WINDOW_MIN_WIDTH, DASHBOARD_WINDOW_MIN_HEIGHT) : {};
+  // Reflow the display when scaling the saved layout would clip controls.
+  // Keep the saved coordinates intact for editing and wider displays.
+  const reflow = custom && !state.editing && state.windows.some(win => {
+    const box = responsiveLayout[win.dataset.dashboardWindow];
+    return box && (box.width < DASHBOARD_WINDOW_MIN_WIDTH || (win.dataset.dashboardWindow === "totalHours" && box.height < 140));
+  });
+  state.root.classList.toggle("responsive-flow", reflow);
+  if (!custom || reflow){
     state.windows.forEach(win => {
       if (!win) return;
       win.style.left = "";
@@ -3084,7 +3093,6 @@ function applyDashboardLayout(state){
     updateDashboardRootSize(state);
     return;
   }
-  const responsiveLayout = getResponsiveLayout(state, DASHBOARD_WINDOW_MIN_WIDTH, DASHBOARD_WINDOW_MIN_HEIGHT);
   state.activeLayoutById = responsiveLayout;
   state.windows.forEach(win => {
     if (!win || !win.dataset) return;

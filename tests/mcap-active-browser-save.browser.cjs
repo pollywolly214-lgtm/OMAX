@@ -51,6 +51,15 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
   const page=await context.newPage(),errors=[],consoleErrors=[];
   await page.addInitScript(()=>{
     window.__mcapFixtureSeed=state=>{
+      state.dashboardLayout={
+        totalHours:{x:0,y:0,width:352,height:194},
+        nextDue:{x:0,y:210,width:352,height:480},
+        pumpLog:{x:365,y:0,width:352,height:606},
+        pumpChart:{x:729,y:0,width:1080,height:992},
+        timeEfficiency:{x:365,y:623,width:352,height:546},
+        averageHours:{x:729,y:1006,width:1080,height:160},
+        waterQuality:{x:0,y:1178,width:1045,height:284}
+      };
       state.costLayout={
         overview:{x:0,y:0,width:365,height:290},
         chart:{x:385,y:0,width:410,height:290}
@@ -275,6 +284,27 @@ test("actual OMAX browser performs verified Storage-backed save and reload in is
   assert.equal(dayAfterReload.exact,true,dayProof);
   assert.equal(dayAfterReload.writes,0,dayProof);
   assert.equal(dayAfterReload.legacyRev,1,dayProof);
+  await page.locator("#tab-dashboard").click();
+  const dashboard=await page.evaluate(()=>window.cloudDashboardLayout);
+  for (const width of [1440,768,320,1920]){
+    await page.setViewportSize({width,height:900});
+    await page.waitForSelector(width<1440 ? "#dashboardLayout.responsive-flow" : "#dashboardLayout.has-custom-layout:not(.responsive-flow)");
+    const fit=await page.locator(".total-hours-block").evaluate(el=>{
+      const card=el.getBoundingClientRect();
+      return Array.from(el.querySelectorAll("input,button")).every(control=>{
+        const rect=control.getBoundingClientRect();
+        return rect.width>0 && rect.left>=card.left && rect.right<=card.right && rect.bottom<=card.bottom;
+      });
+    });
+    assert.ok(fit,"Total Hours controls must fit at width "+width);
+    if(width===320){
+      const gap=await page.evaluate(()=>document.querySelector(".total-hours-block").getBoundingClientRect().top -
+        document.querySelector("#dashboardLayout .average-hours-banner").getBoundingClientRect().bottom);
+      assert.ok(gap>=0 && gap<=16,"Compact dashboard spacing");
+    }
+  }
+  assert.equal(await page.locator('[data-dashboard-window="pumpChart"]').evaluate(el=>el.style.left),"729px");
+  assert.deepEqual(await page.evaluate(()=>window.cloudDashboardLayout),dashboard);
   await page.setViewportSize({width:1200,height:900});
   await page.locator("#tab-costs").click();
   await page.waitForSelector("#costLayout.has-custom-layout");
