@@ -92,7 +92,10 @@
     runTransaction:async fn=>{
       const queued=[];
       const out=await fn({
-        get:async ref=>snapshot(ref),
+        get:async ref=>{
+          if(authReady&&ref.path===INDEX_PATH)await window.__mcapBeforeWorkspaceRead?.();
+          return snapshot(ref);
+        },
         set:(ref,body)=>queued.push({type:"set",ref,body:clone(body)}),
         update:()=>{throw Error("MCAP mock transaction update unsupported")},
         delete:()=>{throw Error("MCAP mock transaction delete forbidden")}

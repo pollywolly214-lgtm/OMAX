@@ -661,6 +661,8 @@ let FB = {
   docRef: null,
   workspaceRef: null,
   workspaceDoc: null,
+  authResolved: false,
+  startupFailed: false,
   ready: false
 };
 
@@ -2630,8 +2632,8 @@ async function initLocalDisposableWorkspace(){
 
 async function initFirebase(){
   if (window.OMAXDevSafe?.active) return initLocalDisposableWorkspace();
-  if (!window.firebase || !firebase.initializeApp){ console.warn("Firebase SDK not loaded."); return; }
-  if (!window.FIREBASE_CONFIG){ console.warn("Missing FIREBASE_CONFIG."); return; }
+  if (!window.firebase || !firebase.initializeApp) throw Error("Firebase SDK not loaded.");
+  if (!window.FIREBASE_CONFIG) throw Error("Missing Firebase configuration.");
   if (FB.ready) return;
   if (firebaseInitStarted) return;
   firebaseInitStarted = true;
@@ -2671,8 +2673,24 @@ async function initFirebase(){
   const passEl   = $("#authPass");
   const btnClose = $("#authClose");
 
-  const showModal = ()=>{ if (modal) modal.style.display = "flex"; };
-  const hideModal = ()=>{ if (modal) modal.style.display = "none"; };
+  let signInTrigger = null;
+  const showModal = ()=>{
+    if (!modal) return;
+    if (modal.style.display !== "flex") signInTrigger = document.activeElement;
+    modal.style.display = "flex";
+    emailEl?.focus();
+  };
+  const hideModal = ()=>{
+    if (!modal) return;
+    modal.style.display = "none";
+    if (signInTrigger?.isConnected && !signInTrigger.disabled) signInTrigger.focus();
+    signInTrigger = null;
+  };
+  modal?.addEventListener("keydown", event=>{
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    hideModal();
+  });
 
   async function ensureEmailPassword(email, password){
     if (!email || !password) throw new Error("Email and password required.");
@@ -2716,13 +2734,13 @@ async function initFirebase(){
     event.preventDefault();
     if (authSubmitting) return;
     showModal();
-    emailEl?.focus();
     emailEl?.select();
   };
   window.addEventListener("keydown", handleLoginShortcut);
 
   FB.auth.onAuthStateChanged(async (user)=>{
     FB.user = user || null;
+    FB.authResolved = true;
     workspaceMetadataWritesBlocked = false;
     if (typeof workspaceStateUnsubscribe === "function"){
       try { workspaceStateUnsubscribe(); } catch (err) { console.warn("Failed to stop workspace sync listener", err); }
@@ -2749,6 +2767,8 @@ async function initFirebase(){
         window.workspaceRef = FB.workspaceRef;
       }
       FB.ready = true;
+      setCloudLoadGate({loadComplete:false,adoptComplete:false});
+      route();
       try { setupDebugPanel(); } catch (e) {}
       await loadFromCloud();
       startWorkspaceStateListener();
@@ -2763,9 +2783,12 @@ async function initFirebase(){
         window.workspaceDocRef = null;
       }
       if (statusEl) statusEl.textContent = "Not signed in";
-      if (btnIn)  btnIn.style.display  = "inline-block";
+      if (btnIn){
+        btnIn.style.display = "inline-block";
+        btnIn.disabled = false;
+      }
       if (btnOut) btnOut.style.display = "none";
-      renderSignedOut();
+      route();
     }
   });
 }

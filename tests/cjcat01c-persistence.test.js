@@ -18,7 +18,7 @@ function harness(options={}){
   options.initialStateMutation?.(cloud);
   const listenerState=clone(cloud);
   let reads=0,transactions=0,readTransactions=0,commits=0,diagnostics=0, queued, writeOptions,writing=false;
-  const events={};const window={...clone(cloud),CuttingJobCategoryEdit:planner,CuttingJobHistory:require("../js/cuttingJobHistory"),OMAXInventoryMaterialMutations:materials,OMAXAtomicPersistence:atomic,OMAXGlobalIdentityRepair:identities,CuttingFileContentFirewall:firewall,
+  const events={};const window={...clone(cloud),OMAXDevSafe:{active:true},CuttingJobCategoryEdit:planner,CuttingJobHistory:require("../js/cuttingJobHistory"),OMAXInventoryMaterialMutations:materials,OMAXAtomicPersistence:atomic,OMAXGlobalIdentityRepair:identities,CuttingFileContentFirewall:firewall,
     __cloudLoadAttemptComplete:true,__initialAdoptComplete:true,__loadedCloudRevisionForSaveGuard:cloud.syncMeta.rev,addEventListener:(name,handler)=>{events[name]=handler;},location:{hostname:"localhost",search:""}};
   const serverSnapshot=async(fromListener)=>{
     reads++;await options.duringRead?.(reads,window,cloud);
@@ -45,7 +45,7 @@ function harness(options={}){
     }else cloud=clone(queued);
     commits++;if(options.loseAck)throw Error("Acknowledgement lost after commit");return result;
   }};
-  const c=vm.createContext({window,URLSearchParams,TextEncoder,structuredClone,Blob,Map,WeakSet,setTimeout,clearTimeout,
+  const c=vm.createContext({authoritativeBackendMode:"legacy",MCAP_SHARDED_WRITES_ACTIVE:false,window,URLSearchParams,TextEncoder,structuredClone,Blob,Map,WeakSet,setTimeout,clearTimeout,
     console:{warn(){},error(){},info(){}},document:{getElementById:()=>null,querySelectorAll:()=>[]},WORKSPACE_ID:"fixture",
     FB:{ready:true,user:{uid:"fixture"},db,docRef:{path:"fixture/app/state",get:async readOptions=>{assert.equal(readOptions.source,"server");return serverSnapshot(true);}}},
     FIRESTORE_BLOCK_BYTES:950000,getCloudSyncClientId:()=>"fixture-client",readLocalStateBackup:()=>null,

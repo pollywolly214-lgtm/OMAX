@@ -40,7 +40,7 @@ for(const [name,mutate]of [
 
 function guardHarness(){
   const window={OMAXMaintenanceTaskArchive:archive,__cloudLoadAttemptComplete:true,__initialAdoptComplete:true};
-  const context=vm.createContext({window,console,TextEncoder,Blob,URLSearchParams,structuredClone,APP_SCHEMA:72,FB:{docRef:{path:"fixture"}},WORKSPACE_ID:"fixture",
+  const context=vm.createContext({authoritativeBackendMode:"legacy",MCAP_SHARDED_WRITES_ACTIVE:false,window,console,TextEncoder,Blob,URLSearchParams,structuredClone,APP_SCHEMA:72,FB:{docRef:{path:"fixture"}},WORKSPACE_ID:"fixture",
     stateHasMeaningfulData:state=>!!state?.inventory?.length,readLocalStateBackup:()=>null,
     classifyMissingProtectedPathsForSave:()=>({blocking:[],warnings:[]}),getSaveSchemaCoverageReport:()=>({}),buildWindowProtectedStateForCoverage:()=>window,
     validatePumpBaselineRetention:()=>({valid:true}),isVercelPreviewRuntime:()=>false});

@@ -25,14 +25,20 @@
   function context({app,sharder,cryptoApi,fetchImpl}={}){
     if(!app||app.name!=="[DEFAULT]"||app.options?.projectId!==PROJECT||app.options?.storageBucket!==BUCKET
       ||typeof app.auth!=="function"||typeof app.storage!=="function"||sharder?.VERSION!==1
-      ||typeof sharder.reconstruct!=="function"||typeof fetchImpl!=="function"||!cryptoApi?.subtle?.digest)
+      ||typeof sharder.reconstruct!=="function"||typeof sharder.forEachStorageBatch!=="function"
+      ||typeof fetchImpl!=="function"||!cryptoApi?.subtle?.digest)
       fail("Firebase project, Storage account, or sharding implementation mismatch.");
-    if(!safeId(app.auth().currentUser?.uid))fail("authenticated owner required.");
+    const readerUid = app.auth().currentUser?.uid;
+    if(!safeId(readerUid))fail("authenticated owner required.");
     const storage=app.storage("gs://"+BUCKET);
     if(!storage||typeof storage.ref!=="function")fail("Storage client missing.");
-    return {storage,sharder,cryptoApi,fetchImpl};
+    return {app,readerUid,storage,sharder,cryptoApi,fetchImpl};
+  }
+  function assertCurrentReader(ctx){
+    if (ctx.app.auth().currentUser?.uid !== ctx.readerUid) fail("operator changed during readback.");
   }
   async function object(ctx,{path,field,operationId,checksum,sourceRevision,createdBy,createdAtISO,maxBytes}){
+    assertCurrentReader(ctx);
     validatePath(path,field,operationId,checksum);
     if(!safeId(createdBy)||!Number.isSafeInteger(sourceRevision)||sourceRevision<0
       ||typeof createdAtISO!=="string"||createdAtISO.length>30)
@@ -47,7 +53,9 @@
     for(const [key,value]of Object.entries(expected))
       if(metadata.customMetadata?.[key]!==value)
         fail("object metadata differs: "+key+".");
+    assertCurrentReader(ctx);
     const url=await ref.getDownloadURL();
+    assertCurrentReader(ctx);
     if(typeof url!=="string"||!url.startsWith("https://"))fail("non-HTTPS download URL.");
     // Do not return or log download URL or bearer token.
     const response=await ctx.fetchImpl(url,{cache:"no-store",credentials:"omit"});
@@ -80,7 +88,7 @@
       fail("manifest identity, revision, or canonical body mismatch.");
     // Verify every object independently; no partial acceptance.
     const byPath=new Map();
-    for(const part of manifest.shards){
+    await ctx.sharder.forEachStorageBatch(manifest.shards, async part => {
       if(!part||typeof part.field!=="string"||typeof part.path!=="string"
         ||!Number.isInteger(part.sizeBytes)||part.sizeBytes>ctx.sharder.LIMIT)
         fail("invalid referenced shard.");
@@ -89,8 +97,9 @@
         maxBytes:ctx.sharder.LIMIT});
       if(encode(serialized).length!==part.sizeBytes)fail("manifest shard size mismatch.");
       byPath.set(part.path,serialized);
-    }
+    });
     const state=await ctx.sharder.reconstruct({manifest,serializedByPath:byPath,cryptoApi});
+    assertCurrentReader(ctx);
     // State is not adopted, displayed or saved by this module.
     return {state,summary:Object.freeze({verified:true,manifestPath,manifestSha256,
       revision:sourceRevision,fields:Object.keys(state).length,

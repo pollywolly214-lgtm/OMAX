@@ -162,7 +162,11 @@ test("concurrent manual submission cannot duplicate an occurrence while its save
 });
 test("production wiring awaits one-time coordinator and protects server/revision/restore integration",()=>{
   assert.match(core,/window\.runMaintenanceCalendarMutation = window\.OMAXMaintenanceCalendarIntegrity\.createMutationRunner/);assert.match(core,/save:options=>saveCloudNow\(options\)/);assert.match(core,/undoStack\.splice\(0,undoStack\.length,\.\.\.checkpoint\.undo\)/);assert.match(core,/persistLocalStateBackup\(snapshotState\(\{skipLocalFileCacheSync:true\}\)\)/);
-  assert.equal((renderer.match(/await window\.runMaintenanceCalendarMutation\(/g)||[]).length,2);assert.match(renderer,/outcome\?\.saved!==true\|\|outcome\?\.stateWriteCompleted!==true/);assert.match(calendar,/if \(await appendV2OccurrenceEvent/);assert.ok(fs.readFileSync("index.html","utf8").indexOf('src="js/maintenanceCalendarIntegrity.js"')<fs.readFileSync("index.html","utf8").indexOf('src="js/core.js"'));
+  assert.equal((renderer.match(/await window\.runMaintenanceCalendarMutation\(/g)||[]).length,2);assert.match(renderer,/outcome\?\.saved!==true\|\|outcome\?\.stateWriteCompleted!==true/);assert.match(calendar,/if \(await appendV2OccurrenceEvent/);
+  const html=fs.readFileSync("index.html","utf8");
+  const calendarScript=html.search(/src="js\/maintenanceCalendarIntegrity\.js(?:[?"])/);
+  const coreScript=html.search(/src="js\/core\.js(?:[?"])/);
+  assert.ok(calendarScript>=0&&coreScript>calendarScript);
 });
 test("real core rollback checkpoint removes rejected action from undo and local backup",async()=>{
   const window={...initial(),__loadedCloudRevisionForSaveGuard:7,OMAXMaintenanceCalendarIntegrity:integrity};let backup=clone(initial());const cloud=clone(initial());

@@ -26,7 +26,7 @@ function harness(options={}){
     if(options.unknownWithoutCommit)throw Error("Uncertain write acknowledgement");
     cloud=queued;commits++;if(options.loseAck)throw Error("Acknowledgement lost after commit");return result;
   }};
-  context=vm.createContext({window,URLSearchParams,TextEncoder,structuredClone,Blob,Map,WeakSet,setTimeout,clearTimeout,
+  context=vm.createContext({authoritativeBackendMode:"legacy",MCAP_SHARDED_WRITES_ACTIVE:false,window,URLSearchParams,TextEncoder,structuredClone,Blob,Map,WeakSet,setTimeout,clearTimeout,
     console:{warn(){},error(){},info(){}},document:{getElementById:()=>null},WORKSPACE_ID:"fixture",APP_SCHEMA:72,
     FB:{ready:true,user:{uid:"fixture"},db,app:{options:{projectId:"fixture-project"}},docRef:{path:"fixture/app/state",get:async readOptions=>{assert.equal(readOptions.source,"server");documentReads++;return readState(true);}}},
     FIRESTORE_BLOCK_BYTES:950000,getCloudSyncClientId:()=>"fixture-client",genId:()=>{if(options.forbidNewId)throw Error("Restoration must not generate IDs");return "fixture-trash-A";},readLocalStateBackup:()=>storedBackup,compactStateForStorage:clone,

@@ -59,7 +59,7 @@ test("expired non-maintenance Trash is hidden from the Deleted Items list withou
   assert.equal(state.deletedItems.length, entries.length);
   assert.equal(state.windowDeletedItems.length, entries.length);
 
-  const visibleIds = state.visible.map(entry => entry.id);
+  const visibleIds = Array.from(state.visible, entry => entry.id);
   assert.deepEqual(visibleIds.sort(), ["old-inventory","old-task","recent-job"].sort());
   assert.equal(visibleIds.includes("old-job"), false);
   assert.equal(visibleIds.includes("old-folder"), false);
